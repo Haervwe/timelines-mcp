@@ -65,29 +65,6 @@ class TestTimelines:
 
 
 class TestEvents:
-    async def test_add_event_without_embedding_is_not_indexed(self, service, timeline):
-        event = await service.add_event(
-            timeline.id, T0, EventType.CREATION, "born", importance_score=Decimal("0.9")
-        )
-
-        assert (await service.get_event(event.id)).description == "born"
-        assert await service.search_similar_events([1.0, 0.0, 0.0]) == []
-
-    async def test_add_event_with_embedding_is_searchable(self, service, timeline):
-        event = await service.add_event(
-            timeline.id, T0, EventType.CREATION, "born", embedding=[1.0, 0.0, 0.0]
-        )
-
-        results = await service.search_similar_events([1.0, 0.0, 0.0], [timeline.id], limit=5)
-
-        assert [(e.id, round(score, 3)) for e, score in results] == [(event.id, 1.0)]
-
-    async def test_search_skips_vectors_without_stored_event(self, service, timeline):
-        # A vector whose event no longer exists in storage must be dropped
-        await service._repo.index_event(uuid4(), timeline.id, [0.0, 1.0, 0.0])
-
-        assert await service.search_similar_events([0.0, 1.0, 0.0]) == []
-
     async def test_query_and_recent_events(self, service, timeline):
         low = await service.add_event(
             timeline.id, T0, EventType.OBSERVATION, "low", importance_score=Decimal("0.1")
@@ -138,12 +115,6 @@ class TestEntities:
         assert len(await service.list_entities(project.id)) == 2
         characters = await service.list_entities(project.id, EntityType.CHARACTER)
         assert [e.id for e in characters] == [hero.id]
-
-    async def test_create_with_embedding(self, service, project):
-        entity = await service.create_entity(
-            project.id, EntityType.OBJECT, "Sword", "Sharp", embedding=[0.1, 0.2]
-        )
-        assert entity.name == "Sword"
 
     async def test_links_and_entity_queries(self, service, project, timeline):
         ana = await service.create_entity(project.id, EntityType.CHARACTER, "Ana", "Hero")

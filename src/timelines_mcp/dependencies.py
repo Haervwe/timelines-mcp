@@ -4,7 +4,7 @@ Dependency Injection for Tools
 Provides shared instances of services and repositories for tools to use.
 """
 
-from .core.factories import get_storage_adapter, get_vector_adapter
+from .core.factories import get_embedding_provider, get_storage_adapter, get_vector_adapter
 from .domain.repository import TimelineRepository
 from .services.timeline_service import TimelineService
 from .settings.config import DatabaseConfig
@@ -30,6 +30,8 @@ async def get_service() -> TimelineService:
         storage = get_storage_adapter(config)
         vector = get_vector_adapter(config)
         repository = TimelineRepository(storage=storage, vector=vector)
-        _service = TimelineService(repository=repository)
+        _service = TimelineService(
+            repository=repository, embedder=get_embedding_provider(config)
+        )
         await _service.initialize()
     return _service

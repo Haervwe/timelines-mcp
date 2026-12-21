@@ -217,6 +217,9 @@ class StorageAdapter(Protocol):
         ...
 
 
+MetadataFilter = dict[str, str | int | float | list[str]]
+
+
 @runtime_checkable
 class VectorAdapter(Protocol):
     """
@@ -247,9 +250,12 @@ class VectorAdapter(Protocol):
         self,
         query_embedding: list[float],
         limit: int = 10,
-        metadata_filter: dict[str, str | int | float] | None = None,
+        metadata_filter: MetadataFilter | None = None,
     ) -> list[tuple[str, float]]:
-        """Search by embedding - returns (id, score) tuples"""
+        """Search by embedding - returns (id, score) tuples.
+
+        Every key in metadata_filter must match. A list value matches any of its items.
+        """
         ...
 
     async def get_vector_by_id(self, id: str) -> tuple[list[float], dict] | None:
@@ -258,4 +264,17 @@ class VectorAdapter(Protocol):
 
     async def delete_vector(self, id: str) -> None:
         """Delete vector by ID"""
+        ...
+
+
+@runtime_checkable
+class EmbeddingProvider(Protocol):
+    """Turns text into embedding vectors.
+
+    Vectors from one provider all have the same dimension. Mixing providers on one
+    vector collection is not supported.
+    """
+
+    async def embed(self, texts: list[str]) -> list[list[float]]:
+        """Return one embedding per input text, in order"""
         ...

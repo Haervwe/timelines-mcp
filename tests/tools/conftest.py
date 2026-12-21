@@ -11,7 +11,7 @@ import pytest
 from fastmcp import Client
 
 from tests.adapters.conftest import chroma_adapter, sqlite_adapter  # noqa: F401
-from tests.services.conftest import service  # noqa: F401
+from tests.services.conftest import embedder, service  # noqa: F401
 from timelines_mcp.server import mcp
 from timelines_mcp.tools import project_tools
 
