@@ -7,11 +7,24 @@ Tools are auto-registered with the FastMCP server when imported in server.py.
 All tools automatically handle:
 - JWT authentication (HTTP mode)
 - Single-user mode (STDIO)
-- User access control via get_user_id()
+- User access control via current_user()
 """
 
 # Import all tool modules to register them with the server
-from . import project_tools  # noqa: F401
+from . import (  # noqa: F401
+    entity_tools,
+    event_tools,
+    project_tools,
+    search_tools,
+    state_tools,
+    timeline_tools,
+)
 
-__all__ = ["project_tools"]
-
+__all__ = [
+    "entity_tools",
+    "event_tools",
+    "project_tools",
+    "search_tools",
+    "state_tools",
+    "timeline_tools",
+]

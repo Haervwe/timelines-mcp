@@ -11,4 +11,4 @@ from fastmcp import FastMCP
 mcp = FastMCP(name="Timelines MCP")
 
 # Import and register tools (they will auto-register via decorators)
-from .tools import project_tools  # noqa: F401
+from . import tools  # noqa: E402, F401

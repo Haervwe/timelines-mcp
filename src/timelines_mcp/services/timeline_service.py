@@ -25,6 +25,7 @@ from ..domain.models import (
     Relationship,
     RelationType,
     SourceType,
+    StateDelta,
     Timeline,
     WorldState,
 )
@@ -110,10 +111,18 @@ class TimelineService:
         description: str,
         importance_score: Decimal = Decimal("0.5"),
         embedding: list[float] | None = None,
+        state_delta: StateDelta | None = None,
+        end_timestamp: datetime | None = None,
     ) -> Event:
-        """Add event to timeline, optionally index for search"""
+        """Add event to timeline, optionally with state changes and a search embedding"""
         event = await self._repo.add_event(
-            timeline_id, timestamp, event_type, description, importance_score=importance_score
+            timeline_id,
+            timestamp,
+            event_type,
+            description,
+            state_delta=state_delta,
+            importance_score=importance_score,
+            end_timestamp=end_timestamp,
         )
 
         # Index for semantic search if embedding provided
