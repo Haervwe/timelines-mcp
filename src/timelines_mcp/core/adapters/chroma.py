@@ -51,11 +51,20 @@ class ChromaAdapter:
                 settings=Settings(anonymized_telemetry=False),
             )
 
-        # Get or create collection
-        self.collection = self.client.get_or_create_collection(
+        self.collection = self._open_collection(self.client)
+
+    def _open_collection(self, client: ClientAPI) -> chromadb.Collection:
+        return client.get_or_create_collection(
             name=self.collection_name,
             metadata={"hnsw:space": "cosine"},
         )
+
+    async def clear(self) -> None:
+        """Delete every vector by dropping and recreating the collection"""
+        if not self.client:
+            raise RuntimeError("Collection not initialized. Call initialize() first.")
+        self.client.delete_collection(self.collection_name)
+        self.collection = self._open_collection(self.client)
 
     async def close(self) -> None:
         """Cleanup connections and release resources"""

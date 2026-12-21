@@ -7,7 +7,6 @@ when they are created, and the query text is embedded the same way.
 """
 
 from typing import Any
-from uuid import UUID
 
 from ..dependencies import get_service
 from ..server import mcp
@@ -38,23 +37,9 @@ async def search_similar_events(
     if timeline_ids:
         allowed = [(await require_timeline(service, tid)).id for tid in timeline_ids]
 
-    # Over-fetch, since results are filtered by ownership afterwards
-    results = await service.search_similar_events(query, allowed, limit * 2)
-
-    user_id = current_user()
-    owners: dict[UUID, bool] = {}
-    out: list[dict[str, Any]] = []
-    for event, score in results:
-        if event.timeline_id not in owners:
-            timeline = await service.get_timeline(event.timeline_id)
-            project = await service.get_project(timeline.project_id) if timeline else None
-            owners[event.timeline_id] = project is not None and project.user_id == user_id
-        if not owners[event.timeline_id]:
-            continue
-        out.append({**event_to_dict(event), "score": score})
-        if len(out) >= limit:
-            break
-    return out
+    # The index stores each vector's owner, so only the caller's events match
+    results = await service.search_similar_events(query, current_user(), allowed, limit)
+    return [{**event_to_dict(event), "score": score} for event, score in results]
 
 
 @mcp.tool
@@ -79,18 +64,5 @@ async def search_similar_entities(
     service = await get_service()
     scope = (await require_project(service, project_id)).id if project_id else None
 
-    results = await service.search_similar_entities(query, scope, limit * 2)
-
-    user_id = current_user()
-    owners: dict[UUID, bool] = {}
-    out: list[dict[str, Any]] = []
-    for entity, score in results:
-        if entity.project_id not in owners:
-            project = await service.get_project(entity.project_id)
-            owners[entity.project_id] = project is not None and project.user_id == user_id
-        if not owners[entity.project_id]:
-            continue
-        out.append({**entity_to_dict(entity), "score": score})
-        if len(out) >= limit:
-            break
-    return out
+    results = await service.search_similar_entities(query, current_user(), scope, limit)
+    return [{**entity_to_dict(entity), "score": score} for entity, score in results]

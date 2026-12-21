@@ -11,10 +11,13 @@ from ..dependencies import get_service
 from ..domain.models import EventType, StateDelta
 from ..server import mcp
 from ._common import (
+    DEFAULT_PAGE_SIZE,
+    MAX_PAGE_SIZE,
     Scalar,
     build_state_delta,
     event_to_dict,
     link_to_dict,
+    paginate,
     relationship_to_dict,
     require_event,
     require_same_project,
@@ -91,7 +94,8 @@ async def query_events(
     end: datetime | None = None,
     event_types: list[EventType] | None = None,
     min_importance: float = 0.0,
-    limit: int | None = None,
+    limit: int = DEFAULT_PAGE_SIZE,
+    offset: int = 0,
 ) -> list[dict[str, Any]]:
     """
     Query events in a timeline, ordered by timestamp.
@@ -102,7 +106,8 @@ async def query_events(
         end: Optional inclusive upper bound (ISO 8601)
         event_types: Optional list of event types to include
         min_importance: Only events with importance_score >= this value
-        limit: Optional maximum number of events
+        limit: Maximum number of results per page (default 100, at most 500)
+        offset: Number of results to skip, to get the next page (default 0)
     """
     service = await get_service()
     timeline = await require_timeline(service, timeline_id)
@@ -112,9 +117,8 @@ async def query_events(
         end=to_utc(end),
         event_types=event_types,
         min_importance=to_decimal(min_importance, "min_importance"),
-        limit=limit,
     )
-    return [event_to_dict(e) for e in events]
+    return [event_to_dict(e) for e in paginate(events, limit, offset)]
 
 
 @mcp.tool
@@ -127,12 +131,12 @@ async def get_recent_events(
     Args:
         timeline_id: UUID of the timeline
         before: ISO 8601 cutoff time
-        limit: Maximum number of events (default 50)
+        limit: Maximum number of events (default 50, at most 500)
     """
     service = await get_service()
     timeline = await require_timeline(service, timeline_id)
-    events = await service.get_recent_events(timeline.id, to_utc(before), limit)
-    return [event_to_dict(e) for e in events]
+    events = await service.get_recent_events(timeline.id, to_utc(before), MAX_PAGE_SIZE)
+    return [event_to_dict(e) for e in paginate(events, limit, 0)]
 
 
 @mcp.tool

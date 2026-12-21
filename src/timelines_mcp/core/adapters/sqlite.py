@@ -34,6 +34,105 @@ from ...domain.models import (
     WorldState,
 )
 
+# Schema migrations, keyed by the version they produce. To change the schema,
+# add the next number with the statements that upgrade from the one before;
+# never edit a migration that has been released.
+MIGRATIONS: dict[int, str] = {
+    1: """
+CREATE TABLE IF NOT EXISTS projects (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    description TEXT,
+    metadata TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS timelines (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    description TEXT,
+    parent_timeline_id TEXT,
+    status TEXT NOT NULL,
+    metadata TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
+    FOREIGN KEY (parent_timeline_id) REFERENCES timelines(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS events (
+    id TEXT PRIMARY KEY,
+    timeline_id TEXT NOT NULL,
+    timestamp TEXT NOT NULL,
+    end_timestamp TEXT,
+    event_type TEXT NOT NULL,
+    description TEXT NOT NULL,
+    importance_score TEXT NOT NULL,
+    detail_level INTEGER NOT NULL,
+    state_delta TEXT NOT NULL,
+    metadata TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (timeline_id) REFERENCES timelines(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS entities (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL,
+    entity_type TEXT NOT NULL,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL,
+    properties TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS relationships (
+    id TEXT PRIMARY KEY,
+    source_id TEXT NOT NULL,
+    source_type TEXT NOT NULL,
+    target_id TEXT NOT NULL,
+    target_type TEXT NOT NULL,
+    relation_type TEXT NOT NULL,
+    strength TEXT NOT NULL,
+    valid_from TEXT,
+    valid_until TEXT,
+    metadata TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS state_snapshots (
+    id TEXT PRIMARY KEY,
+    timeline_id TEXT NOT NULL,
+    timestamp TEXT NOT NULL,
+    state TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (timeline_id) REFERENCES timelines(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS event_entity_links (
+    event_id TEXT NOT NULL,
+    entity_id TEXT NOT NULL,
+    role TEXT NOT NULL,
+    PRIMARY KEY (event_id, entity_id, role),
+    FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE,
+    FOREIGN KEY (entity_id) REFERENCES entities(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_timelines_project ON timelines(project_id);
+CREATE INDEX IF NOT EXISTS idx_timelines_parent ON timelines(parent_timeline_id);
+CREATE INDEX IF NOT EXISTS idx_events_timeline ON events(timeline_id);
+CREATE INDEX IF NOT EXISTS idx_events_timestamp ON events(timestamp);
+CREATE INDEX IF NOT EXISTS idx_entities_project ON entities(project_id);
+CREATE INDEX IF NOT EXISTS idx_snapshots_timeline ON state_snapshots(timeline_id);
+CREATE INDEX IF NOT EXISTS idx_event_entity_event ON event_entity_links(event_id);
+CREATE INDEX IF NOT EXISTS idx_event_entity_entity ON event_entity_links(entity_id);
+""",
+}
+
+SCHEMA_VERSION = max(MIGRATIONS)
+
 
 class SQLiteAdapter:
     """SQLite adapter implementing StorageAdapter protocol"""
@@ -67,8 +166,8 @@ class SQLiteAdapter:
         # Enable WAL mode for better concurrency
         await self.db.execute("PRAGMA journal_mode = WAL")
 
-        # Create schema
-        await self._create_schema()
+        # Create or upgrade the schema
+        await self._migrate()
 
     async def close(self) -> None:
         """Close database connection"""
@@ -76,102 +175,27 @@ class SQLiteAdapter:
             await self._connection.close()
             self._connection = None
 
-    async def _create_schema(self) -> None:
-        """Create database tables"""
-        await self.db.executescript(
-            """
-            CREATE TABLE IF NOT EXISTS projects (
-                id TEXT PRIMARY KEY,
-                user_id TEXT NOT NULL,
-                name TEXT NOT NULL,
-                description TEXT,
-                metadata TEXT NOT NULL,
-                created_at TEXT NOT NULL
-            );
+    async def _migrate(self) -> None:
+        """Bring the schema up to SCHEMA_VERSION.
 
-            CREATE TABLE IF NOT EXISTS timelines (
-                id TEXT PRIMARY KEY,
-                project_id TEXT NOT NULL,
-                user_id TEXT NOT NULL,
-                name TEXT NOT NULL,
-                description TEXT,
-                parent_timeline_id TEXT,
-                status TEXT NOT NULL,
-                metadata TEXT NOT NULL,
-                created_at TEXT NOT NULL,
-                FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
-                FOREIGN KEY (parent_timeline_id) REFERENCES timelines(id) ON DELETE CASCADE
-            );
+        The version is kept in SQLite's user_version. A database from before
+        versioning reports 0 and already has the version 1 tables, which
+        migration 1 leaves untouched.
+        """
+        async with self.db.execute("PRAGMA user_version") as cursor:
+            row = await cursor.fetchone()
+        version = int(row[0]) if row else 0
 
-            CREATE TABLE IF NOT EXISTS events (
-                id TEXT PRIMARY KEY,
-                timeline_id TEXT NOT NULL,
-                timestamp TEXT NOT NULL,
-                end_timestamp TEXT,
-                event_type TEXT NOT NULL,
-                description TEXT NOT NULL,
-                importance_score TEXT NOT NULL,
-                detail_level INTEGER NOT NULL,
-                state_delta TEXT NOT NULL,
-                metadata TEXT NOT NULL,
-                created_at TEXT NOT NULL,
-                FOREIGN KEY (timeline_id) REFERENCES timelines(id) ON DELETE CASCADE
-            );
+        if version > SCHEMA_VERSION:
+            raise RuntimeError(
+                f"Database {self.db_path} has schema version {version}, but this version of "
+                f"timelines-mcp only knows up to {SCHEMA_VERSION}. Upgrade timelines-mcp."
+            )
 
-            CREATE TABLE IF NOT EXISTS entities (
-                id TEXT PRIMARY KEY,
-                project_id TEXT NOT NULL,
-                entity_type TEXT NOT NULL,
-                name TEXT NOT NULL,
-                description TEXT NOT NULL,
-                properties TEXT NOT NULL,
-                created_at TEXT NOT NULL,
-                FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
-            );
-
-            CREATE TABLE IF NOT EXISTS relationships (
-                id TEXT PRIMARY KEY,
-                source_id TEXT NOT NULL,
-                source_type TEXT NOT NULL,
-                target_id TEXT NOT NULL,
-                target_type TEXT NOT NULL,
-                relation_type TEXT NOT NULL,
-                strength TEXT NOT NULL,
-                valid_from TEXT,
-                valid_until TEXT,
-                metadata TEXT NOT NULL,
-                created_at TEXT NOT NULL
-            );
-
-            CREATE TABLE IF NOT EXISTS state_snapshots (
-                id TEXT PRIMARY KEY,
-                timeline_id TEXT NOT NULL,
-                timestamp TEXT NOT NULL,
-                state TEXT NOT NULL,
-                created_at TEXT NOT NULL,
-                FOREIGN KEY (timeline_id) REFERENCES timelines(id) ON DELETE CASCADE
-            );
-
-            CREATE TABLE IF NOT EXISTS event_entity_links (
-                event_id TEXT NOT NULL,
-                entity_id TEXT NOT NULL,
-                role TEXT NOT NULL,
-                PRIMARY KEY (event_id, entity_id, role),
-                FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE,
-                FOREIGN KEY (entity_id) REFERENCES entities(id) ON DELETE CASCADE
-            );
-
-            CREATE INDEX IF NOT EXISTS idx_timelines_project ON timelines(project_id);
-            CREATE INDEX IF NOT EXISTS idx_timelines_parent ON timelines(parent_timeline_id);
-            CREATE INDEX IF NOT EXISTS idx_events_timeline ON events(timeline_id);
-            CREATE INDEX IF NOT EXISTS idx_events_timestamp ON events(timestamp);
-            CREATE INDEX IF NOT EXISTS idx_entities_project ON entities(project_id);
-            CREATE INDEX IF NOT EXISTS idx_snapshots_timeline ON state_snapshots(timeline_id);
-            CREATE INDEX IF NOT EXISTS idx_event_entity_event ON event_entity_links(event_id);
-            CREATE INDEX IF NOT EXISTS idx_event_entity_entity ON event_entity_links(entity_id);
-            """
-        )
-        await self.db.commit()
+        for target in range(version + 1, SCHEMA_VERSION + 1):
+            await self.db.executescript(MIGRATIONS[target])
+            await self.db.execute(f"PRAGMA user_version = {target}")
+            await self.db.commit()
 
     # === Helper methods for serialization ===
 
@@ -367,6 +391,22 @@ class SQLiteAdapter:
         async with self.db.execute(
             "SELECT * FROM projects WHERE user_id = ?", (str(user_id),)
         ) as cursor:
+            rows = await cursor.fetchall()
+            return [
+                Project(
+                    id=UUID(row[0]),
+                    user_id=UUID(row[1]),
+                    name=row[2],
+                    description=row[3],
+                    metadata=self._deserialize_metadata(row[4]),
+                    created_at=datetime.fromisoformat(row[5]),
+                )
+                for row in rows
+            ]
+
+    async def get_all_projects(self) -> list[Project]:
+        """Get every project of every user"""
+        async with self.db.execute("SELECT * FROM projects") as cursor:
             rows = await cursor.fetchall()
             return [
                 Project(

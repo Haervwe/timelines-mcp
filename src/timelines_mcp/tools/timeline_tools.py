@@ -11,7 +11,9 @@ from ..dependencies import get_service
 from ..domain.models import TimelineStatus
 from ..server import mcp
 from ._common import (
+    DEFAULT_PAGE_SIZE,
     current_user,
+    paginate,
     parse_uuid,
     require_project,
     require_timeline,
@@ -75,7 +77,10 @@ async def get_timeline(timeline_id: str) -> dict[str, Any]:
 
 @mcp.tool
 async def list_timelines(
-    project_id: str, parent_timeline_id: str | None = None
+    project_id: str,
+    parent_timeline_id: str | None = None,
+    limit: int = DEFAULT_PAGE_SIZE,
+    offset: int = 0,
 ) -> list[dict[str, Any]]:
     """
     List timelines in a project.
@@ -83,12 +88,14 @@ async def list_timelines(
     Args:
         project_id: UUID of the project
         parent_timeline_id: If given, only list direct children (forks) of this timeline
+        limit: Maximum number of results per page (default 100, at most 500)
+        offset: Number of results to skip, to get the next page (default 0)
     """
     service = await get_service()
     project = await require_project(service, project_id)
     parent_id = parse_uuid(parent_timeline_id, "parent_timeline_id") if parent_timeline_id else None
     timelines = await service.list_timelines(project.id, parent_id)
-    return [timeline_to_dict(t) for t in timelines]
+    return [timeline_to_dict(t) for t in paginate(timelines, limit, offset)]
 
 
 @mcp.tool

@@ -631,3 +631,84 @@ class TestHelpers:
         svc = await dependencies.get_service()
         assert await dependencies.get_service() is svc
         await svc.close()
+
+
+# ==========================================
+# Pagination
+# ==========================================
+
+
+class TestPagination:
+    async def test_pages_of_events(self, call, timeline):
+        for day in range(1, 6):
+            await add(call, timeline, f"2024-01-0{day}T10:00:00Z", f"event {day}")
+
+        async def page(**kw) -> list[str]:
+            events = await call("query_events", timeline_id=timeline["id"], **kw)
+            return [e["description"] for e in events]
+
+        assert len(await page()) == 5
+        assert await page(limit=2) == ["event 1", "event 2"]
+        assert await page(limit=2, offset=2) == ["event 3", "event 4"]
+        assert await page(limit=2, offset=4) == ["event 5"]
+        assert await page(limit=2, offset=6) == []
+
+        recent = await call("get_recent_events", timeline_id=timeline["id"], before=T4, limit=2)
+        assert [e["description"] for e in recent] == ["event 3", "event 2"]
+
+    async def test_pages_of_projects_timelines_and_entities(self, call, project, timeline):
+        await call("create_project", name="Second")
+        await call("create_timeline", project_id=project["id"], name="Second")
+        for name in ("Ana", "Bo"):
+            await call(
+                "create_entity",
+                project_id=project["id"],
+                entity_type="character",
+                name=name,
+                description="someone",
+            )
+
+        assert len(await call("list_projects", limit=1)) == 1
+        assert len(await call("list_projects", limit=1, offset=1)) == 1
+        assert await call("list_projects", offset=2) == []
+        assert len(await call("list_timelines", project_id=project["id"], limit=1)) == 1
+        assert len(await call("list_entities", project_id=project["id"], limit=1, offset=1)) == 1
+
+    async def test_pages_of_entity_events(self, call, project, timeline):
+        place = await call(
+            "create_entity",
+            project_id=project["id"],
+            entity_type="place",
+            name="Harbor",
+            description="A port",
+        )
+        hero = await call(
+            "create_entity",
+            project_id=project["id"],
+            entity_type="character",
+            name="Ana",
+            description="someone",
+        )
+        for ts in (T1, T2):
+            event = await add(call, timeline, ts, "at the harbor")
+            for entity, role in ((place, "location"), (hero, "actor")):
+                await call(
+                    "link_entity_to_event", event_id=event["id"], entity_id=entity["id"], role=role
+                )
+
+        scope = {"timeline_id": timeline["id"], "limit": 1, "offset": 1}
+        for tool, args in (
+            ("get_entity_events", {"entity_id": hero["id"]}),
+            ("get_events_at_location", {"location_id": place["id"]}),
+            ("get_character_interactions", {"character_ids": [hero["id"], place["id"]]}),
+        ):
+            events = await call(tool, **args, **scope)
+            assert [e["timestamp"][:10] for e in events] == ["2024-01-02"], tool
+
+    async def test_invalid_page(self, call, project):
+        with pytest.raises(ToolError, match="limit must be between 1 and 500"):
+            await call("list_projects", limit=0)
+        with pytest.raises(ToolError, match="limit must be between 1 and 500"):
+            await call("list_projects", limit=501)
+        with pytest.raises(ToolError, match="offset must be 0 or more"):
+            await call("list_projects", offset=-1)

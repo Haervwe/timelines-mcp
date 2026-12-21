@@ -17,10 +17,12 @@ from tests.conftest import (
     create_sample_project,
     create_sample_timeline,
 )
-from timelines_mcp.core.adapters.sqlite import SQLiteAdapter
+from timelines_mcp.core.adapters import sqlite as sqlite_module
+from timelines_mcp.core.adapters.sqlite import MIGRATIONS, SCHEMA_VERSION, SQLiteAdapter
 from timelines_mcp.domain.models import (
     EntityProperty,
     EntityType,
+    Project,
     PropertyValue,
     RelationType,
     SourceType,
@@ -881,3 +883,71 @@ async def test_using_adapter_before_initialize_raises():
 
     with pytest.raises(RuntimeError, match="not initialized"):
         await adapter.get_project_by_id(uuid4())
+
+
+class TestSchemaVersion:
+    async def _version(self, adapter: SQLiteAdapter) -> int:
+        async with adapter.db.execute("PRAGMA user_version") as cursor:
+            return (await cursor.fetchone())[0]
+
+    async def test_new_database_gets_current_version(self, tmp_path):
+        adapter = SQLiteAdapter(tmp_path / "t.db")
+        await adapter.initialize()
+        try:
+            assert await self._version(adapter) == SCHEMA_VERSION
+            assert sorted(MIGRATIONS) == list(range(1, SCHEMA_VERSION + 1))
+        finally:
+            await adapter.close()
+
+    async def test_unversioned_database_is_adopted_with_its_data(self, tmp_path):
+        """A database created before versioning has the tables but version 0"""
+        path = tmp_path / "t.db"
+        adapter = SQLiteAdapter(path)
+        await adapter.initialize()
+        project = Project(user_id=uuid4(), name="Kept")
+        await adapter.insert_project(project)
+        await adapter.db.execute("PRAGMA user_version = 0")
+        await adapter.db.commit()
+        await adapter.close()
+
+        adapter = SQLiteAdapter(path)
+        await adapter.initialize()
+        try:
+            assert await self._version(adapter) == SCHEMA_VERSION
+            assert [p.id for p in await adapter.get_all_projects()] == [project.id]
+        finally:
+            await adapter.close()
+
+    async def test_pending_migrations_run_in_order(self, tmp_path, monkeypatch):
+        path = tmp_path / "t.db"
+        adapter = SQLiteAdapter(path)
+        await adapter.initialize()
+        await adapter.close()
+
+        monkeypatch.setitem(MIGRATIONS, 2, "ALTER TABLE projects ADD COLUMN color TEXT;")
+        monkeypatch.setitem(MIGRATIONS, 3, "UPDATE projects SET color = 'red';")
+        monkeypatch.setattr(sqlite_module, "SCHEMA_VERSION", 3)
+
+        adapter = SQLiteAdapter(path)
+        await adapter.initialize()
+        try:
+            assert await self._version(adapter) == 3
+            async with adapter.db.execute("SELECT color FROM projects") as cursor:
+                assert await cursor.fetchall() == []
+        finally:
+            await adapter.close()
+
+    async def test_newer_database_is_refused(self, tmp_path):
+        path = tmp_path / "t.db"
+        adapter = SQLiteAdapter(path)
+        await adapter.initialize()
+        await adapter.db.execute(f"PRAGMA user_version = {SCHEMA_VERSION + 1}")
+        await adapter.db.commit()
+        await adapter.close()
+
+        adapter = SQLiteAdapter(path)
+        try:
+            with pytest.raises(RuntimeError, match="Upgrade timelines-mcp"):
+                await adapter.initialize()
+        finally:
+            await adapter.close()

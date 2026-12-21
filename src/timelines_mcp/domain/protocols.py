@@ -52,6 +52,10 @@ class StorageAdapter(Protocol):
         """Get all projects for user (simple WHERE clause)"""
         ...
 
+    async def get_all_projects(self) -> list[Project]:
+        """Get every project of every user (for maintenance such as re-indexing)"""
+        ...
+
     async def update_project(self, project: Project) -> None:
         """Update project record"""
         ...
@@ -258,6 +262,10 @@ class VectorAdapter(Protocol):
 
     async def delete_vector(self, id: str) -> None:
         """Delete vector by ID"""
+        ...
+
+    async def clear(self) -> None:
+        """Delete every vector, leaving an empty index that accepts any dimension"""
         ...
 
 
