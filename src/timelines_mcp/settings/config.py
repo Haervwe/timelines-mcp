@@ -32,7 +32,7 @@ class EmbeddingProvider(str, Enum):
 
     LOCAL = "local"  # Chroma's bundled all-MiniLM-L6-v2 (ONNX, CPU)
     OPENAI = "openai"  # Any OpenAI-compatible /embeddings endpoint
-    NONE = "none"  # Server never embeds; callers must pass vectors
+    NONE = "none"  # Semantic search disabled
 
 
 @dataclass

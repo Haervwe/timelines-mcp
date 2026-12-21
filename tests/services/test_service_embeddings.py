@@ -45,26 +45,22 @@ async def test_entities_are_embedded_and_searchable_by_text(service, embedder):
     assert 0.0 <= results[0][1] <= 1.0
 
 
-async def test_caller_embedding_wins_over_embedder(service, embedder):
-    project, timeline = await _setup(service)
-    vector = [1.0] + [0.0] * (DIMS - 1)
+async def test_api_takes_no_vectors(service):
+    import inspect
 
-    entity = await service.create_entity(
-        project.id, EntityType.CHARACTER, "Ana", "hero", embedding=vector
-    )
-    event = await service.add_event(
-        timeline.id, datetime.now(UTC), EventType.OBSERVATION, "x", embedding=vector
-    )
-    assert embedder.calls == []
-
-    by_vec = await service.search_similar_entities(query_embedding=vector, project_id=project.id)
-    assert by_vec[0][0].id == entity.id
-    ev = await service.search_similar_events(query_embedding=vector)
-    assert ev[0][0].id == event.id
-    assert embedder.calls == []
+    for name in (
+        "add_event",
+        "create_entity",
+        "search_similar_events",
+        "search_similar_entities",
+    ):
+        params = inspect.signature(getattr(service, name)).parameters
+        assert not any("embedding" in p for p in params), name
 
 
-async def test_without_embedder_only_caller_vectors_index(service_no_embedder):
+async def test_without_embedder_nothing_is_indexed_and_search_is_disabled(
+    service_no_embedder, chroma_adapter
+):
     project, timeline = await _setup(service_no_embedder)
     await service_no_embedder.create_entity(project.id, EntityType.CHARACTER, "Ana", "hero")
     await service_no_embedder.add_event(
@@ -72,16 +68,21 @@ async def test_without_embedder_only_caller_vectors_index(service_no_embedder):
     )
 
     vector = [1.0] + [0.0] * (DIMS - 1)
-    assert await service_no_embedder.search_similar_entities(query_embedding=vector) == []
-    assert await service_no_embedder.search_similar_events(query_embedding=vector) == []
+    assert await chroma_adapter.search_vectors(vector) == []
 
-    with pytest.raises(ValueError, match="No embedding provider"):
+    with pytest.raises(ValueError, match="disabled"):
         await service_no_embedder.search_similar_events("hero")
+    with pytest.raises(ValueError, match="disabled"):
+        await service_no_embedder.search_similar_entities("hero")
 
 
-async def test_search_needs_text_or_vector(service):
-    with pytest.raises(ValueError, match="either query text"):
-        await service.search_similar_entities()
+async def test_search_rejects_empty_query(service):
+    with pytest.raises(ValueError, match="must not be empty"):
+        await service.search_similar_entities("   ")
+
+
+async def test_search_without_vector_store_returns_empty(service_no_vector):
+    assert await service_no_vector.search_similar_events("hero") == []
 
 
 async def test_no_vector_store_skips_embedding(service_no_vector, embedder):

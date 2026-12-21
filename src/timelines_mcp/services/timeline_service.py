@@ -43,19 +43,16 @@ class TimelineService:
     ):
         """Inject repository and, optionally, an embedding provider.
 
-        With an embedder, events and entities are embedded and indexed on creation,
-        and semantic search accepts plain text. A vector passed by the caller always
-        wins over the embedder; it must have the embedder's dimension.
+        The server is the only source of embeddings: callers never pass vectors.
+        With an embedder and a vector store, events and entities are embedded and
+        indexed on creation and can be found by text. Without an embedder
+        (EMBEDDING_PROVIDER=none), semantic search is disabled.
         """
         self._repo = repository
         self._embedder = embedder
 
-    async def _resolve_embedding(
-        self, text: str, embedding: list[float] | None
-    ) -> list[float] | None:
-        """Use the caller's vector if given, else embed text, else None"""
-        if embedding:
-            return embedding
+    async def _embed_for_index(self, text: str) -> list[float] | None:
+        """Embed text for indexing, or None when semantic search is off"""
         if self._embedder is None or not self._repo.has_vector:
             return None
         vectors = await self._embedder.embed([text])
@@ -134,14 +131,13 @@ class TimelineService:
         event_type: EventType,
         description: str,
         importance_score: Decimal = Decimal("0.5"),
-        embedding: list[float] | None = None,
     ) -> Event:
         """Add event to timeline and index it for semantic search"""
         event = await self._repo.add_event(
             timeline_id, timestamp, event_type, description, importance_score=importance_score
         )
 
-        vector = await self._resolve_embedding(description, embedding)
+        vector = await self._embed_for_index(description)
         if vector:
             await self._repo.index_event(event.id, timeline_id, vector)
 
@@ -192,12 +188,11 @@ class TimelineService:
         entity_type: EntityType,
         name: str,
         description: str,
-        embedding: list[float] | None = None,
     ) -> Entity:
         """Create entity and index it for semantic search"""
         entity = await self._repo.create_entity(project_id, entity_type, name, description)
 
-        vector = await self._resolve_embedding(self.entity_text(name, description), embedding)
+        vector = await self._embed_for_index(self.entity_text(name, description))
         if vector:
             await self._repo.index_entity(entity.id, project_id, vector)
 
@@ -279,30 +274,23 @@ class TimelineService:
 
     # === Semantic Search ===
 
-    async def _query_vector(
-        self, query: str | None, query_embedding: list[float] | None
-    ) -> list[float]:
-        """Vector for a search: the caller's, or the embedded query text"""
-        if query_embedding:
-            return query_embedding
-        if not query:
-            raise ValueError("Provide either query text or query_embedding")
+    async def _query_vector(self, query: str) -> list[float]:
+        """Embed the search text"""
+        if not query.strip():
+            raise ValueError("Search query must not be empty")
         if self._embedder is None:
-            raise ValueError(
-                "No embedding provider configured; pass query_embedding instead of text"
-            )
+            raise ValueError("Semantic search is disabled (EMBEDDING_PROVIDER=none)")
         vectors = await self._embedder.embed([query])
         return vectors[0]
 
     async def search_similar_events(
         self,
-        query: str | None = None,
+        query: str,
         timeline_ids: list[UUID] | None = None,
         limit: int = 10,
-        query_embedding: list[float] | None = None,
     ) -> list[tuple[Event, float]]:
-        """Semantic search for events by text (or by a caller-supplied vector)"""
-        vector = await self._query_vector(query, query_embedding)
+        """Semantic search for events by text"""
+        vector = await self._query_vector(query)
         results = await self._repo.search_similar_events(vector, timeline_ids, limit)
 
         events_with_scores = []
@@ -315,13 +303,12 @@ class TimelineService:
 
     async def search_similar_entities(
         self,
-        query: str | None = None,
+        query: str,
         project_id: UUID | None = None,
         limit: int = 10,
-        query_embedding: list[float] | None = None,
     ) -> list[tuple[Entity, float]]:
-        """Semantic search for entities by text (or by a caller-supplied vector)"""
-        vector = await self._query_vector(query, query_embedding)
+        """Semantic search for entities by text"""
+        vector = await self._query_vector(query)
         results = await self._repo.search_similar_entities(vector, project_id, limit)
 
         entities_with_scores = []
