@@ -149,6 +149,54 @@ class TestTimelines:
         tree = await call("get_timeline_tree", timeline_id=timeline["id"])
         assert {t["id"] for t in tree} == {timeline["id"], fork["id"]}
 
+    async def test_fork_keeps_entities_causality_and_search(self, call, project, timeline):
+        hero = await call(
+            "create_entity",
+            project_id=project["id"],
+            entity_type="character",
+            name="Aria",
+            description="A knight",
+        )
+        first = await add(call, timeline, T1, "dragon burns the village")
+        second = await add(call, timeline, T2, "villagers flee north")
+        third = await add(call, timeline, T3, "king raises an army")
+        await call(
+            "link_entity_to_event", event_id=first["id"], entity_id=hero["id"], role="witness"
+        )
+        await call("establish_causality", cause_event_id=first["id"], effect_event_id=second["id"])
+        await call("establish_causality", cause_event_id=second["id"], effect_event_id=third["id"])
+
+        fork = await call(
+            "fork_timeline", timeline_id=timeline["id"], branch_name="What if", from_timestamp=T2
+        )
+        copies = await call("query_events", timeline_id=fork["id"])
+        assert [e["description"] for e in copies] == [first["description"], second["description"]]
+        assert {e["id"] for e in copies}.isdisjoint({first["id"], second["id"]})
+
+        # Entity links follow the copied events
+        linked = await call("get_event_entities", event_id=copies[0]["id"])
+        assert [(link["entity"]["id"], link["role"]) for link in linked] == [
+            (hero["id"], "witness")
+        ]
+        in_fork = await call("get_entity_events", entity_id=hero["id"], timeline_id=fork["id"])
+        assert [e["id"] for e in in_fork] == [copies[0]["id"]]
+
+        # The causal chain is rebuilt between the copies and stops at the fork point
+        paths = await call("trace_causal_chain", event_id=copies[0]["id"])
+        assert [[e["id"] for e in path] for path in paths] == [[c["id"] for c in copies]]
+
+        # Copies are searchable inside the fork
+        hits = await call(
+            "search_similar_events", query="dragon burns the village", timeline_ids=[fork["id"]]
+        )
+        assert hits[0]["id"] == copies[0]["id"]
+
+        # The source timeline is untouched
+        paths = await call("trace_causal_chain", event_id=first["id"])
+        assert [[e["id"] for e in path] for path in paths] == [
+            [first["id"], second["id"], third["id"]]
+        ]
+
     async def test_timeline_not_found_and_denied(self, call, timeline, user):
         with pytest.raises(ToolError, match="Timeline .* not found"):
             await call("get_timeline", timeline_id="00000000-0000-0000-0000-000000000099")
