@@ -6,18 +6,9 @@ All models use strict typing with no Any or generic dicts
 from datetime import UTC, datetime
 from decimal import Decimal
 from enum import Enum
-
-# Use typing.TYPE_CHECKING to avoid runtime import
-from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
-from pydantic import BaseModel, Field, field_validator
-
-if TYPE_CHECKING:
-    from pydantic_core import ValidationInfo
-else:
-    ValidationInfo = object  # Fallback for runtime
-
+from pydantic import BaseModel, Field, ValidationInfo, field_validator
 
 # === Value Objects for Type Safety ===
 

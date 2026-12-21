@@ -8,7 +8,7 @@ Shared helpers for MCP tools.
 
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import Any
+from typing import Any, overload
 from uuid import UUID
 
 from ..auth import get_user_id
@@ -48,6 +48,10 @@ def parse_uuid(value: str, label: str = "id") -> UUID:
         raise ValueError(f"Invalid {label}: {value!r} is not a valid UUID") from e
 
 
+@overload
+def to_utc(value: datetime) -> datetime: ...
+@overload
+def to_utc(value: None) -> None: ...
 def to_utc(value: datetime | None) -> datetime | None:
     """Normalize datetimes to timezone-aware UTC (naive values are assumed UTC)."""
     if value is None:

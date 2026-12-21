@@ -5,10 +5,15 @@ Thin wrapper around ChromaDB with no embedding generation.
 Embeddings are always provided externally (from LLM calls).
 """
 
+from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 import chromadb
+from chromadb.api import ClientAPI
 from chromadb.config import Settings
+
+from ...domain.protocols import MetadataFilter
 
 
 class ChromaAdapter:
@@ -28,7 +33,7 @@ class ChromaAdapter:
         """
         self.collection_name = collection_name
         self.persist_directory = persist_directory
-        self.client: chromadb.Client | None = None
+        self.client: ClientAPI | None = None
         self.collection: chromadb.Collection | None = None
 
     async def initialize(self) -> None:
@@ -71,32 +76,15 @@ class ChromaAdapter:
         # Convert all metadata values to strings (Chroma requirement)
         str_metadata = {k: str(v) for k, v in metadata.items()}
 
-        # Check if ID exists - if so, use upsert (update)
-        try:
-            existing = self.collection.get(ids=[id], include=[])
-            if existing and existing["ids"]:
-                # Update existing vector
-                self.collection.update(
-                    ids=[id],
-                    embeddings=[embedding],
-                    metadatas=[str_metadata],
-                )
-                return
-        except Exception:  # pragma: no cover
-            pass  # ID not found, will insert
-
-        # Insert new vector
-        self.collection.add(
-            ids=[id],
-            embeddings=[embedding],
-            metadatas=[str_metadata],
-        )
+        # Upsert, so indexing the same id again replaces its vector
+        vectors: list[Sequence[float] | Sequence[int]] = [embedding]
+        self.collection.upsert(ids=[id], embeddings=vectors, metadatas=[str_metadata])
 
     async def search_vectors(
         self,
         query_embedding: list[float],
         limit: int = 10,
-        metadata_filter: dict[str, str | int | float] | None = None,
+        metadata_filter: MetadataFilter | None = None,
     ) -> list[tuple[str, float]]:
         """Search by embedding - returns (id, score) tuples"""
         if not self.collection:
@@ -104,8 +92,9 @@ class ChromaAdapter:
 
         where = self._build_where(metadata_filter)
 
+        vectors: list[Sequence[float] | Sequence[int]] = [query_embedding]
         results = self.collection.query(
-            query_embeddings=[query_embedding],
+            query_embeddings=vectors,
             n_results=limit,
             where=where,
         )
@@ -115,7 +104,7 @@ class ChromaAdapter:
             return []
 
         ids = results["ids"][0]
-        distances = results["distances"][0]
+        distances = (results["distances"] or [[]])[0]
 
         # Convert distance to similarity score (1 - distance for cosine)
         # Chroma returns cosine distance [0, 2], convert to similarity [0, 1]
@@ -125,8 +114,8 @@ class ChromaAdapter:
 
     @staticmethod
     def _build_where(
-        metadata_filter: dict[str, str | int | float | list[str]] | None,
-    ) -> dict | None:
+        metadata_filter: MetadataFilter | None,
+    ) -> dict[str, Any] | None:
         """Convert a flat metadata filter into a Chroma where clause.
 
         Values are compared as strings (metadata is stored as strings). A list value
@@ -134,7 +123,7 @@ class ChromaAdapter:
         """
         if not metadata_filter:
             return None
-        clauses: list[dict] = []
+        clauses: list[dict[str, Any]] = []
         for key, value in metadata_filter.items():
             if isinstance(value, list):
                 clauses.append({key: {"$in": [str(v) for v in value]}})
@@ -144,7 +133,7 @@ class ChromaAdapter:
             return clauses[0]
         return {"$and": clauses}
 
-    async def get_vector_by_id(self, id: str) -> tuple[list[float], dict] | None:
+    async def get_vector_by_id(self, id: str) -> tuple[list[float], dict[str, Any]] | None:
         """Get vector and metadata by ID"""
         if not self.collection:
             raise RuntimeError("Collection not initialized. Call initialize() first.")
@@ -158,10 +147,12 @@ class ChromaAdapter:
             if not results["ids"]:
                 return None
 
-            embedding = results["embeddings"][0]
-            metadata = results["metadatas"][0]
+            embeddings = results["embeddings"]
+            metadatas = results["metadatas"]
+            if embeddings is None or metadatas is None:  # pragma: no cover
+                return None
 
-            return (embedding, metadata)
+            return ([float(x) for x in embeddings[0]], dict(metadatas[0]))
         except Exception:  # pragma: no cover
             # ID not found
             return None
