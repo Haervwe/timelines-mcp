@@ -9,7 +9,7 @@ import pytest
 from timelines_mcp.core import factories
 from timelines_mcp.core.adapters.chroma import ChromaAdapter
 from timelines_mcp.core.adapters.sqlite import SQLiteAdapter
-from timelines_mcp.settings.config import DatabaseConfig, StorageAdapter, VectorAdapter
+from timelines_mcp.settings.config import DatabaseConfig
 
 
 class TestGetStorageAdapter:
@@ -26,12 +26,6 @@ class TestGetStorageAdapter:
         )
 
         assert isinstance(factories.get_storage_adapter(), SQLiteAdapter)
-
-    def test_postgres_not_implemented(self):
-        cfg = DatabaseConfig(storage_adapter=StorageAdapter.POSTGRES)
-
-        with pytest.raises(NotImplementedError, match="PostgreSQL"):
-            factories.get_storage_adapter(cfg)
 
     def test_unknown_adapter(self):
         cfg = DatabaseConfig(storage_adapter="mongodb")  # type: ignore[arg-type]
@@ -54,12 +48,6 @@ class TestGetVectorAdapter:
         )
 
         assert isinstance(factories.get_vector_adapter(), ChromaAdapter)
-
-    def test_qdrant_not_implemented(self):
-        cfg = DatabaseConfig(vector_adapter=VectorAdapter.QDRANT)
-
-        with pytest.raises(NotImplementedError, match="Qdrant"):
-            factories.get_vector_adapter(cfg)
 
     def test_unknown_adapter(self):
         cfg = DatabaseConfig(vector_adapter="pinecone")  # type: ignore[arg-type]

@@ -335,19 +335,11 @@ class CausalPath(BaseModel):
     events: list[Event] = Field(default_factory=list)
 
 
-class SummaryEvent(BaseModel):
-    """Compressed event information"""
-
-    timestamp: datetime
-    description: str
-    importance: Decimal
-
-
 class TimelineSummary(BaseModel):
-    """Multi-resolution timeline summary"""
+    """A timeline at a glance: its span, its latest events and its key events"""
 
-    recent_events: list[SummaryEvent] = Field(default_factory=list)
-    important_events: list[SummaryEvent] = Field(default_factory=list)
+    recent_events: list[Event] = Field(default_factory=list)
+    important_events: list[Event] = Field(default_factory=list)
     event_count: int = 0
     first_event: datetime | None = None
     last_event: datetime | None = None

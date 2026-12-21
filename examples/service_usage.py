@@ -177,19 +177,11 @@ async def example_swap_databases():
         vector_adapter="chroma",
     )
 
-    # Scenario 2: Postgres + Qdrant (production)
-    # config_prod = DatabaseConfig(
-    #     storage_adapter="postgres",
-    #     vector_adapter="qdrant",
-    # )
+    # Another backend only needs a new adapter that implements the
+    # StorageAdapter or VectorAdapter protocol: the service code stays the same.
 
-    # Same code works with both configurations!
-    # This proves ZERO COUPLING
-
-    print("Configuration 1: SQLite + Chroma (local)")
-    print("Configuration 2: Postgres + Qdrant (production)")
-    print("\nBoth use IDENTICAL business logic code!")
-    print("Only the injected adapters differ.")
+    print("Configuration: SQLite + Chroma (local)")
+    print("\nThe business logic only sees the adapter protocols.")
 
 
 if __name__ == "__main__":

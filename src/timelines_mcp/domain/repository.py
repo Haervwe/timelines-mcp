@@ -37,7 +37,7 @@ class TimelineRepository:
     Implements complex operations using ONLY basic CRUD from StorageAdapter.
 
     NO database-specific code. ALL logic in Python.
-    Works identically with SQLite, Postgres, or any adapter.
+    Works identically with any adapter.
     """
 
     def __init__(self, storage: StorageAdapter, vector: VectorAdapter | None = None):
@@ -693,55 +693,30 @@ class TimelineRepository:
         return len(rels)
 
     # ==========================================
-    # COMPRESSION & SUMMARIZATION
+    # SUMMARY
     # ==========================================
-
-    async def compress_events(
-        self, timeline_id: UUID, before: datetime, min_importance: Decimal
-    ) -> int:
-        """
-        Compress events - logic in Python using basic CRUD.
-        """
-        events = await self._storage.get_events_by_timeline(timeline_id)
-        count = 0
-
-        for event in events:
-            if (
-                event.timestamp < before
-                and event.importance_score < min_importance
-                and event.detail_level > 0
-            ):
-                event.detail_level -= 1
-                await self._storage.update_event(event)
-                count += 1
-
-        return count
 
     async def get_timeline_summary(
         self,
         timeline_id: UUID,
-        at_time: datetime,
+        at_time: datetime | None = None,
         recency_window: int = 10,
         importance_threshold: Decimal = Decimal("0.7"),
     ) -> TimelineSummary:
-        """Build summary - all logic in Python"""
+        """Summarize a timeline up to at_time (or all of it): how many events,
+        the span they cover, the latest ones and the important ones.
+        Both event lists are in chronological order."""
         events = await self.query_events(timeline_id=timeline_id, end=at_time)
 
         if not events:
             return TimelineSummary()
 
-        # Recent events (limited to window)
-        _ = sorted(events, key=lambda e: e.timestamp, reverse=True)[:recency_window]
-
-        # Important events (above threshold)
-        _ = [e for e in events if e.importance_score >= importance_threshold]
-
         return TimelineSummary(
-            recent_events=[],  # Simplified
-            important_events=[],  # Simplified
+            recent_events=events[-recency_window:] if recency_window > 0 else [],
+            important_events=[e for e in events if e.importance_score >= importance_threshold],
             event_count=len(events),
-            first_event=min(e.timestamp for e in events) if events else None,
-            last_event=max(e.timestamp for e in events) if events else None,
+            first_event=events[0].timestamp,
+            last_event=events[-1].timestamp,
         )
 
     # ==========================================

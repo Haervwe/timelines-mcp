@@ -32,6 +32,7 @@ from ..domain.models import (
     StateDelta,
     Timeline,
     TimelineStatus,
+    TimelineSummary,
     WorldState,
 )
 from ..domain.protocols import EmbeddingProvider
@@ -198,6 +199,18 @@ class TimelineService:
         """Create state checkpoint for faster queries"""
         state = await self._repo.reconstruct_state_at(timeline_id, timestamp)
         await self._repo.save_state_snapshot(timeline_id, timestamp, state)
+
+    async def get_timeline_summary(
+        self,
+        timeline_id: UUID,
+        at_time: datetime | None = None,
+        recent_limit: int = 10,
+        min_importance: Decimal = Decimal("0.7"),
+    ) -> TimelineSummary:
+        """Summarize a timeline up to a point in time"""
+        return await self._repo.get_timeline_summary(
+            timeline_id, at_time, recent_limit, min_importance
+        )
 
     # === Entity Operations ===
 
