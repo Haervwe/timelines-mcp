@@ -11,6 +11,7 @@ This layer orchestrates operations and can add:
 For now, it mostly delegates to TimelineRepository.
 """
 
+from collections.abc import Callable
 from datetime import datetime
 from decimal import Decimal
 from typing import Any
@@ -434,12 +435,13 @@ class TimelineService:
     async def search_similar_events(
         self,
         query: str,
+        user_id: UUID,
         timeline_ids: list[UUID] | None = None,
         limit: int = 10,
     ) -> list[tuple[Event, float]]:
-        """Semantic search for events by text"""
+        """Semantic search for one user's events by text"""
         vector = await self._query_vector(query)
-        results = await self._repo.search_similar_events(vector, timeline_ids, limit)
+        results = await self._repo.search_similar_events(vector, user_id, timeline_ids, limit)
 
         events_with_scores = []
         for event_id, score in results:
@@ -452,12 +454,13 @@ class TimelineService:
     async def search_similar_entities(
         self,
         query: str,
+        user_id: UUID,
         project_id: UUID | None = None,
         limit: int = 10,
     ) -> list[tuple[Entity, float]]:
-        """Semantic search for entities by text"""
+        """Semantic search for one user's entities by text"""
         vector = await self._query_vector(query)
-        results = await self._repo.search_similar_entities(vector, project_id, limit)
+        results = await self._repo.search_similar_entities(vector, user_id, project_id, limit)
 
         entities_with_scores = []
         for entity_id, score in results:
@@ -466,6 +469,49 @@ class TimelineService:
                 entities_with_scores.append((entity, score))
 
         return entities_with_scores
+
+    async def reindex(self, batch_size: int = 64) -> dict[str, int]:
+        """Rebuild the search index from the database, for every user.
+
+        The index is emptied first, so this also works after switching to an
+        embedding model with a different dimension. Returns how many events and
+        entities were indexed.
+        """
+        if self._embedder is None:
+            raise ValueError(
+                "Cannot re-index: semantic search is disabled (EMBEDDING_PROVIDER=none)"
+            )
+        if not self._repo.has_vector:
+            raise ValueError("Cannot re-index: no vector store is configured")
+        embedder = self._embedder
+
+        await self._repo.clear_index()
+        counts = {"events": 0, "entities": 0}
+
+        async def embed_batches[T](items: list[T], text: Callable[[T], str]) -> list[list[float]]:
+            vectors: list[list[float]] = []
+            for start in range(0, len(items), batch_size):
+                batch = items[start : start + batch_size]
+                vectors += await embedder.embed([text(item) for item in batch])
+            return vectors
+
+        for project in await self._repo.list_all_projects():
+            entities = await self._repo.list_entities(project.id)
+            vectors = await embed_batches(
+                entities, lambda e: self.entity_text(e.name, e.description)
+            )
+            for entity, vector in zip(entities, vectors, strict=True):
+                await self._repo.index_entity(entity.id, project.id, vector)
+            counts["entities"] += len(entities)
+
+            for timeline in await self._repo.list_timelines_in_project(project.id):
+                events = await self._repo.list_events(timeline.id)
+                vectors = await embed_batches(events, lambda e: e.description)
+                for event, vector in zip(events, vectors, strict=True):
+                    await self._repo.index_event(event.id, timeline.id, vector)
+                counts["events"] += len(events)
+
+        return counts
 
 
 # === Context Manager ===

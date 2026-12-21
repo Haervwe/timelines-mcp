@@ -1653,14 +1653,14 @@ async def test_index_event_with_vector(repository_with_vector):
     await repository_with_vector.index_event(event.id, timeline.id, embedding)
 
     # Verify it was indexed (search should find it)
-    results = await repository_with_vector.search_similar_events(embedding, limit=1)
+    results = await repository_with_vector.search_similar_events(embedding, user_id, limit=1)
     assert len(results) > 0
 
 
 async def test_search_similar_events_no_vector(repository):
     """Test searching events when no vector adapter is configured"""
     embedding = [0.1] * 384
-    results = await repository.search_similar_events(embedding)
+    results = await repository.search_similar_events(embedding, uuid4())
 
     assert results == []
 
@@ -1685,7 +1685,7 @@ async def test_search_similar_events_with_vector(repository_with_vector):
     # Search with similar embedding
     query_embedding = [0.11] * 384
     results = await repository_with_vector.search_similar_events(
-        query_embedding, timeline_ids=[timeline.id], limit=5
+        query_embedding, user_id, timeline_ids=[timeline.id], limit=5
     )
 
     assert len(results) > 0

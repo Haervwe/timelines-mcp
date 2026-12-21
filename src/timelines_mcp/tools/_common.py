@@ -61,6 +61,20 @@ def to_utc(value: datetime | None) -> datetime | None:
     return value.astimezone(UTC)
 
 
+DEFAULT_PAGE_SIZE = 100
+MAX_PAGE_SIZE = 500
+
+
+def paginate[T](items: list[T], limit: int, offset: int) -> list[T]:
+    """Return one page of a list. Ask for the next page with offset + limit;
+    a page shorter than limit is the last one."""
+    if limit < 1 or limit > MAX_PAGE_SIZE:
+        raise ValueError(f"limit must be between 1 and {MAX_PAGE_SIZE}, got {limit}")
+    if offset < 0:
+        raise ValueError(f"offset must be 0 or more, got {offset}")
+    return items[offset : offset + limit]
+
+
 def to_decimal(value: float, label: str) -> Decimal:
     """Convert a 0..1 float score to Decimal, validating the range."""
     dec = Decimal(str(value))

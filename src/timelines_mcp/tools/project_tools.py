@@ -8,7 +8,7 @@ from typing import Any
 
 from ..dependencies import get_service
 from ..server import mcp
-from ._common import current_user, project_to_dict, require_project
+from ._common import DEFAULT_PAGE_SIZE, current_user, paginate, project_to_dict, require_project
 
 
 @mcp.tool
@@ -33,16 +33,20 @@ async def create_project(name: str, description: str | None = None) -> dict[str,
 
 
 @mcp.tool
-async def list_projects() -> list[dict[str, Any]]:
+async def list_projects(limit: int = DEFAULT_PAGE_SIZE, offset: int = 0) -> list[dict[str, Any]]:
     """
-    List all projects for the authenticated user.
+    List the authenticated user's projects.
+
+    Args:
+        limit: Maximum number of results per page (default 100, at most 500)
+        offset: Number of results to skip, to get the next page (default 0)
 
     Returns:
         List of projects with their details
     """
     service = await get_service()
     projects = await service.list_user_projects(current_user())
-    return [project_to_dict(p) for p in projects]
+    return [project_to_dict(p) for p in paginate(projects, limit, offset)]
 
 
 @mcp.tool

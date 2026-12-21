@@ -11,9 +11,11 @@ from ..dependencies import get_service
 from ..domain.models import EntityType
 from ..server import mcp
 from ._common import (
+    DEFAULT_PAGE_SIZE,
     entity_to_dict,
     event_to_dict,
     link_to_dict,
+    paginate,
     require_entity,
     require_event,
     require_project,
@@ -56,7 +58,10 @@ async def get_entity(entity_id: str) -> dict[str, Any]:
 
 @mcp.tool
 async def list_entities(
-    project_id: str, entity_type: EntityType | None = None
+    project_id: str,
+    entity_type: EntityType | None = None,
+    limit: int = DEFAULT_PAGE_SIZE,
+    offset: int = 0,
 ) -> list[dict[str, Any]]:
     """
     List entities in a project.
@@ -64,11 +69,13 @@ async def list_entities(
     Args:
         project_id: UUID of the project
         entity_type: Optional filter by kind
+        limit: Maximum number of results per page (default 100, at most 500)
+        offset: Number of results to skip, to get the next page (default 0)
     """
     service = await get_service()
     project = await require_project(service, project_id)
     entities = await service.list_entities(project.id, entity_type)
-    return [entity_to_dict(e) for e in entities]
+    return [entity_to_dict(e) for e in paginate(entities, limit, offset)]
 
 
 @mcp.tool
@@ -114,6 +121,8 @@ async def get_entity_events(
     timeline_id: str,
     start: datetime | None = None,
     end: datetime | None = None,
+    limit: int = DEFAULT_PAGE_SIZE,
+    offset: int = 0,
 ) -> list[dict[str, Any]]:
     """
     List events in a timeline that involve an entity.
@@ -123,12 +132,14 @@ async def get_entity_events(
         timeline_id: UUID of the timeline
         start: Optional ISO 8601 lower bound
         end: Optional ISO 8601 upper bound
+        limit: Maximum number of results per page (default 100, at most 500)
+        offset: Number of results to skip, to get the next page (default 0)
     """
     service = await get_service()
     entity = await require_entity(service, entity_id)
     timeline = await require_timeline(service, timeline_id)
     events = await service.get_entity_events(entity.id, timeline.id, to_utc(start), to_utc(end))
-    return [event_to_dict(e) for e in events]
+    return [event_to_dict(e) for e in paginate(events, limit, offset)]
 
 
 @mcp.tool
@@ -137,6 +148,8 @@ async def get_events_at_location(
     timeline_id: str,
     start: datetime | None = None,
     end: datetime | None = None,
+    limit: int = DEFAULT_PAGE_SIZE,
+    offset: int = 0,
 ) -> list[dict[str, Any]]:
     """
     List events in a timeline that happened at a place (entities linked with role "location").
@@ -146,6 +159,8 @@ async def get_events_at_location(
         timeline_id: UUID of the timeline
         start: Optional ISO 8601 lower bound
         end: Optional ISO 8601 upper bound
+        limit: Maximum number of results per page (default 100, at most 500)
+        offset: Number of results to skip, to get the next page (default 0)
     """
     service = await get_service()
     location = await require_entity(service, location_id)
@@ -153,7 +168,7 @@ async def get_events_at_location(
     events = await service.get_events_at_location(
         location.id, timeline.id, to_utc(start), to_utc(end)
     )
-    return [event_to_dict(e) for e in events]
+    return [event_to_dict(e) for e in paginate(events, limit, offset)]
 
 
 @mcp.tool
@@ -162,6 +177,8 @@ async def get_character_interactions(
     timeline_id: str,
     start: datetime | None = None,
     end: datetime | None = None,
+    limit: int = DEFAULT_PAGE_SIZE,
+    offset: int = 0,
 ) -> list[dict[str, Any]]:
     """
     List events in a timeline where all the given entities were involved together.
@@ -171,6 +188,8 @@ async def get_character_interactions(
         timeline_id: UUID of the timeline
         start: Optional ISO 8601 lower bound
         end: Optional ISO 8601 upper bound
+        limit: Maximum number of results per page (default 100, at most 500)
+        offset: Number of results to skip, to get the next page (default 0)
     """
     if len(character_ids) < 2:
         raise ValueError("Provide at least two character_ids")
@@ -180,7 +199,7 @@ async def get_character_interactions(
     events = await service.get_character_interactions(
         [e.id for e in entities], timeline.id, to_utc(start), to_utc(end)
     )
-    return [event_to_dict(e) for e in events]
+    return [event_to_dict(e) for e in paginate(events, limit, offset)]
 
 
 @mcp.tool

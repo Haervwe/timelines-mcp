@@ -7,6 +7,8 @@ Uses real embeddings and pytest fixtures for cleanup.
 
 import pytest
 
+from timelines_mcp.core.adapters.chroma import ChromaAdapter
+
 # ==========================================
 # BASIC VECTOR OPERATIONS
 # ==========================================
@@ -516,3 +518,19 @@ async def test_metadata_filter_with_numeric_string(chroma_adapter):
     # Should return only vec_1
     assert len(results) == 1
     assert results[0][0] == "vec_1"
+
+
+async def test_clear_empties_the_collection(chroma_adapter):
+    await chroma_adapter.insert_vector("a", [1.0, 0.0], {"type": "event"})
+
+    await chroma_adapter.clear()
+
+    assert await chroma_adapter.get_vector_by_id("a") is None
+    # A cleared collection accepts a different dimension
+    await chroma_adapter.insert_vector("b", [1.0, 0.0, 0.0], {"type": "event"})
+    assert await chroma_adapter.search_vectors([1.0, 0.0, 0.0]) == [("b", pytest.approx(1.0))]
+
+
+async def test_clear_before_initialize_raises():
+    with pytest.raises(RuntimeError, match="not initialized"):
+        await ChromaAdapter(persist_directory=None).clear()
