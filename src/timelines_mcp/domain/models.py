@@ -242,9 +242,7 @@ class Event(IdentifiedModel):
     end_timestamp: datetime | None = None
     event_type: EventType
     description: str = Field(min_length=1)
-    importance_score: Decimal = Field(
-        default=Decimal("0.5"), ge=Decimal("0.0"), le=Decimal("1.0")
-    )
+    importance_score: Decimal = Field(default=Decimal("0.5"), ge=Decimal("0.0"), le=Decimal("1.0"))
     detail_level: int = Field(default=1, ge=0, le=2)
     state_delta: StateDelta = Field(default_factory=StateDelta)
     metadata: Metadata = Field(default_factory=Metadata)

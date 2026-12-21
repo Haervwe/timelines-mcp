@@ -54,7 +54,9 @@ async def main() -> None:
         properties=EntityProperties(
             properties={
                 "district": EntityProperty(key="district", value=PropertyValue(string_val="port")),
-                "capacity": EntityProperty(key="capacity", value=PropertyValue(number_val=Decimal("50"))),
+                "capacity": EntityProperty(
+                    key="capacity", value=PropertyValue(number_val=Decimal("50"))
+                ),
                 "owner": EntityProperty(key="owner", value=PropertyValue(string_val="Old Marcus")),
             }
         ),
@@ -68,7 +70,9 @@ async def main() -> None:
         properties=EntityProperties(
             properties={
                 "size": EntityProperty(key="size", value=PropertyValue(string_val="large")),
-                "stalls": EntityProperty(key="stalls", value=PropertyValue(number_val=Decimal("200"))),
+                "stalls": EntityProperty(
+                    key="stalls", value=PropertyValue(number_val=Decimal("200"))
+                ),
             }
         ),
     )
@@ -84,7 +88,9 @@ async def main() -> None:
                     key="fortification_level",
                     value=PropertyValue(string_val="high"),
                 ),
-                "garrison": EntityProperty(key="garrison", value=PropertyValue(number_val=Decimal("500"))),
+                "garrison": EntityProperty(
+                    key="garrison", value=PropertyValue(number_val=Decimal("500"))
+                ),
             }
         ),
     )
@@ -164,7 +170,9 @@ async def main() -> None:
         description="Alice confronts thieves at the marketplace",
         state_delta=StateDelta(
             global_changes={
-                "violence": EntityProperty(key="violence", value=PropertyValue(string_val="combat")),
+                "violence": EntityProperty(
+                    key="violence", value=PropertyValue(string_val="combat")
+                ),
                 "outcome": EntityProperty(key="outcome", value=PropertyValue(string_val="victory")),
             },
             entity_changes={},
@@ -273,4 +281,3 @@ async def main() -> None:
 
 if __name__ == "__main__":
     asyncio.run(main())
-

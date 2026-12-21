@@ -21,7 +21,7 @@ class ChromaAdapter:
     ):
         """
         Initialize Chroma adapter
-        
+
         Args:
             collection_name: Name of the collection to use
             persist_directory: Directory to persist data, or None for in-memory (tests only)

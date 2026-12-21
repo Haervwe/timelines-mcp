@@ -30,8 +30,6 @@ async def get_service() -> TimelineService:
         storage = get_storage_adapter(config)
         vector = get_vector_adapter(config)
         repository = TimelineRepository(storage=storage, vector=vector)
-        _service = TimelineService(
-            repository=repository, embedder=get_embedding_provider(config)
-        )
+        _service = TimelineService(repository=repository, embedder=get_embedding_provider(config))
         await _service.initialize()
     return _service

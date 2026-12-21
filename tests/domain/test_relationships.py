@@ -12,6 +12,12 @@ from uuid import uuid4
 import pytest
 from pydantic import ValidationError
 
+from tests.conftest import (
+    create_sample_entity,
+    create_sample_event,
+    create_sample_project,
+    create_sample_timeline,
+)
 from timelines_mcp.domain.models import (
     EntityType,
     EventType,
@@ -21,13 +27,6 @@ from timelines_mcp.domain.models import (
     RelationType,
     SourceType,
 )
-from tests.conftest import (
-    create_sample_entity,
-    create_sample_event,
-    create_sample_project,
-    create_sample_timeline,
-)
-
 
 # ==========================================
 # RELATIONSHIP MODEL VALIDATION TESTS
@@ -645,9 +644,7 @@ async def test_multiple_relationships_same_entities(sqlite_adapter, relationship
     await sqlite_adapter.insert_relationship(rel1)
     await sqlite_adapter.insert_relationship(rel2)
 
-    relationships = await sqlite_adapter.get_relationships_by_source(
-        entity1.id, SourceType.ENTITY
-    )
+    relationships = await sqlite_adapter.get_relationships_by_source(entity1.id, SourceType.ENTITY)
 
     assert len(relationships) == 2
     relation_types = {r.relation_type for r in relationships}
@@ -687,16 +684,12 @@ async def test_bidirectional_relationships(sqlite_adapter, relationship_factory)
     await sqlite_adapter.insert_relationship(rel_backward)
 
     # Check from entity1 perspective
-    from_entity1 = await sqlite_adapter.get_relationships_by_source(
-        entity1.id, SourceType.ENTITY
-    )
+    from_entity1 = await sqlite_adapter.get_relationships_by_source(entity1.id, SourceType.ENTITY)
     assert len(from_entity1) == 1
     assert from_entity1[0].target_id == entity2.id
 
     # Check from entity2 perspective
-    from_entity2 = await sqlite_adapter.get_relationships_by_source(
-        entity2.id, SourceType.ENTITY
-    )
+    from_entity2 = await sqlite_adapter.get_relationships_by_source(entity2.id, SourceType.ENTITY)
     assert len(from_entity2) == 1
     assert from_entity2[0].target_id == entity1.id
 
@@ -736,9 +729,7 @@ async def test_relationship_strength_variations(sqlite_adapter, relationship_fac
     await sqlite_adapter.insert_relationship(rel_weak)
     await sqlite_adapter.insert_relationship(rel_strong)
 
-    relationships = await sqlite_adapter.get_relationships_by_source(
-        entity1.id, SourceType.ENTITY
-    )
+    relationships = await sqlite_adapter.get_relationships_by_source(entity1.id, SourceType.ENTITY)
 
     strengths = [r.strength for r in relationships]
     assert Decimal("0.2") in strengths
@@ -807,9 +798,7 @@ async def test_temporal_validity_filtering(sqlite_adapter, relationship_factory)
         assert rel.valid_until > rel.valid_from
 
 
-async def test_reinforcing_and_contradictory_relationships(
-    sqlite_adapter, relationship_factory
-):
+async def test_reinforcing_and_contradictory_relationships(sqlite_adapter, relationship_factory):
     """Test reinforcing vs contradictory relationship types"""
     project = create_sample_project()
     await sqlite_adapter.insert_project(project)
@@ -850,9 +839,7 @@ async def test_reinforcing_and_contradictory_relationships(
     await sqlite_adapter.insert_relationship(rel_reinforce)
     await sqlite_adapter.insert_relationship(rel_contradict)
 
-    relationships = await sqlite_adapter.get_relationships_by_source(
-        event1.id, SourceType.EVENT
-    )
+    relationships = await sqlite_adapter.get_relationships_by_source(event1.id, SourceType.EVENT)
 
     assert len(relationships) == 2
     types = {r.relation_type for r in relationships}
@@ -903,9 +890,7 @@ async def test_perspective_relationships(sqlite_adapter, relationship_factory):
     await sqlite_adapter.insert_relationship(rel2)
 
     # Both characters have perspective on event
-    perspectives = await sqlite_adapter.get_relationships_by_target(
-        event.id, SourceType.EVENT
-    )
+    perspectives = await sqlite_adapter.get_relationships_by_target(event.id, SourceType.EVENT)
 
     assert len(perspectives) == 2
     assert all(r.relation_type == RelationType.PERSPECTIVE for r in perspectives)
@@ -1003,9 +988,7 @@ async def test_update_relationship_type(sqlite_adapter, relationship_factory):
     assert retrieved.relation_type == RelationType.HIERARCHICAL
 
 
-async def test_update_relationship_temporal_validity(
-    sqlite_adapter, relationship_factory
-):
+async def test_update_relationship_temporal_validity(sqlite_adapter, relationship_factory):
     """Test updating temporal validity of relationship"""
     project = create_sample_project()
     await sqlite_adapter.insert_project(project)
@@ -1087,9 +1070,7 @@ async def test_delete_relationship_cascade_check(sqlite_adapter, relationship_fa
     await sqlite_adapter.insert_relationship(rel)
 
     # Relationship should exist
-    relationships = await sqlite_adapter.get_relationships_by_source(
-        entity1.id, SourceType.ENTITY
-    )
+    relationships = await sqlite_adapter.get_relationships_by_source(entity1.id, SourceType.ENTITY)
     assert len(relationships) == 1
 
     # Delete source entity

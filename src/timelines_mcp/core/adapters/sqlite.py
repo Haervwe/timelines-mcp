@@ -40,7 +40,7 @@ class SQLiteAdapter:
     def __init__(self, db_path: str = ":memory:"):
         """
         Initialize SQLite adapter
-        
+
         Args:
             db_path: Path to SQLite database file or ":memory:" for in-memory
         """
@@ -170,14 +170,15 @@ class SQLiteAdapter:
     @staticmethod
     def _serialize_metadata(metadata: Metadata) -> str:
         """Serialize Metadata to JSON"""
+
         def convert_value(v: PropertyValue) -> dict:
             data = v.model_dump()
             # Convert datetime to ISO format string
-            if data.get('datetime_val'):
-                data['datetime_val'] = data['datetime_val'].isoformat()
+            if data.get("datetime_val"):
+                data["datetime_val"] = data["datetime_val"].isoformat()
             # Convert Decimal to string
-            if data.get('number_val') is not None:
-                data['number_val'] = str(data['number_val'])
+            if data.get("number_val") is not None:
+                data["number_val"] = str(data["number_val"])
             return data
 
         return json.dumps({k: convert_value(v.value) for k, v in metadata.properties.items()})
@@ -189,22 +190,23 @@ class SQLiteAdapter:
         properties = {}
         for k, v in parsed.items():
             # Convert strings back to proper types
-            if v.get('datetime_val'):
-                v['datetime_val'] = datetime.fromisoformat(v['datetime_val'])
-            if v.get('number_val') is not None:
-                v['number_val'] = Decimal(v['number_val'])
+            if v.get("datetime_val"):
+                v["datetime_val"] = datetime.fromisoformat(v["datetime_val"])
+            if v.get("number_val") is not None:
+                v["number_val"] = Decimal(v["number_val"])
             properties[k] = EntityProperty(key=k, value=PropertyValue(**v))
         return Metadata(properties=properties)
 
     @staticmethod
     def _serialize_properties(properties: EntityProperties) -> str:
         """Serialize EntityProperties to JSON"""
+
         def convert_value(v: PropertyValue) -> dict:
             data = v.model_dump()
-            if data.get('datetime_val'):
-                data['datetime_val'] = data['datetime_val'].isoformat()
-            if data.get('number_val') is not None:
-                data['number_val'] = str(data['number_val'])
+            if data.get("datetime_val"):
+                data["datetime_val"] = data["datetime_val"].isoformat()
+            if data.get("number_val") is not None:
+                data["number_val"] = str(data["number_val"])
             return data
 
         return json.dumps({k: convert_value(v.value) for k, v in properties.properties.items()})
@@ -215,22 +217,23 @@ class SQLiteAdapter:
         parsed = json.loads(data)
         properties = {}
         for k, v in parsed.items():
-            if v.get('datetime_val'):
-                v['datetime_val'] = datetime.fromisoformat(v['datetime_val'])
-            if v.get('number_val') is not None:
-                v['number_val'] = Decimal(v['number_val'])
+            if v.get("datetime_val"):
+                v["datetime_val"] = datetime.fromisoformat(v["datetime_val"])
+            if v.get("number_val") is not None:
+                v["number_val"] = Decimal(v["number_val"])
             properties[k] = EntityProperty(key=k, value=PropertyValue(**v))
         return EntityProperties(properties=properties)
 
     @staticmethod
     def _serialize_state_delta(delta: StateDelta) -> str:
         """Serialize StateDelta to JSON"""
+
         def convert_property(prop: EntityProperty) -> dict:
             data = prop.model_dump()
-            if data['value'].get('datetime_val'):
-                data['value']['datetime_val'] = data['value']['datetime_val'].isoformat()
-            if data['value'].get('number_val') is not None:
-                data['value']['number_val'] = str(data['value']['number_val'])
+            if data["value"].get("datetime_val"):
+                data["value"]["datetime_val"] = data["value"]["datetime_val"].isoformat()
+            if data["value"].get("number_val") is not None:
+                data["value"]["number_val"] = str(data["value"]["number_val"])
             return data
 
         return json.dumps(
@@ -249,10 +252,12 @@ class SQLiteAdapter:
         parsed = json.loads(data)
 
         def convert_property(prop_data: dict) -> EntityProperty:
-            if prop_data['value'].get('datetime_val'):
-                prop_data['value']['datetime_val'] = datetime.fromisoformat(prop_data['value']['datetime_val'])
-            if prop_data['value'].get('number_val') is not None:
-                prop_data['value']['number_val'] = Decimal(prop_data['value']['number_val'])
+            if prop_data["value"].get("datetime_val"):
+                prop_data["value"]["datetime_val"] = datetime.fromisoformat(
+                    prop_data["value"]["datetime_val"]
+                )
+            if prop_data["value"].get("number_val") is not None:
+                prop_data["value"]["number_val"] = Decimal(prop_data["value"]["number_val"])
             return EntityProperty(**prop_data)
 
         return StateDelta(
@@ -266,12 +271,13 @@ class SQLiteAdapter:
     @staticmethod
     def _serialize_world_state(state: WorldState) -> str:
         """Serialize WorldState to JSON"""
+
         def convert_property(prop: EntityProperty) -> dict:
             data = prop.model_dump()
-            if data['value'].get('datetime_val'):
-                data['value']['datetime_val'] = data['value']['datetime_val'].isoformat()
-            if data['value'].get('number_val') is not None:
-                data['value']['number_val'] = str(data['value']['number_val'])
+            if data["value"].get("datetime_val"):
+                data["value"]["datetime_val"] = data["value"]["datetime_val"].isoformat()
+            if data["value"].get("number_val") is not None:
+                data["value"]["number_val"] = str(data["value"]["number_val"])
             return data
 
         return json.dumps(
@@ -292,10 +298,12 @@ class SQLiteAdapter:
         parsed = json.loads(data)
 
         def convert_property(prop_data: dict) -> EntityProperty:
-            if prop_data['value'].get('datetime_val'):
-                prop_data['value']['datetime_val'] = datetime.fromisoformat(prop_data['value']['datetime_val'])
-            if prop_data['value'].get('number_val') is not None:
-                prop_data['value']['number_val'] = Decimal(prop_data['value']['number_val'])
+            if prop_data["value"].get("datetime_val"):
+                prop_data["value"]["datetime_val"] = datetime.fromisoformat(
+                    prop_data["value"]["datetime_val"]
+                )
+            if prop_data["value"].get("number_val") is not None:
+                prop_data["value"]["number_val"] = Decimal(prop_data["value"]["number_val"])
             return EntityProperty(**prop_data)
 
         return WorldState(
@@ -393,8 +401,9 @@ class SQLiteAdapter:
         """Insert timeline record"""
         await self.db.execute(
             """
-            INSERT INTO timelines 
-            (id, project_id, user_id, name, description, parent_timeline_id, status, metadata, created_at)
+            INSERT INTO timelines
+            (id, project_id, user_id, name, description, parent_timeline_id,
+             status, metadata, created_at)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
@@ -507,8 +516,8 @@ class SQLiteAdapter:
         """Insert event record"""
         await self.db.execute(
             """
-            INSERT INTO events 
-            (id, timeline_id, timestamp, end_timestamp, event_type, description, 
+            INSERT INTO events
+            (id, timeline_id, timestamp, end_timestamp, event_type, description,
              importance_score, detail_level, state_delta, metadata, created_at)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
@@ -530,9 +539,7 @@ class SQLiteAdapter:
 
     async def get_event_by_id(self, event_id: UUID) -> Event | None:
         """Get single event by ID"""
-        async with self.db.execute(
-            "SELECT * FROM events WHERE id = ?", (str(event_id),)
-        ) as cursor:
+        async with self.db.execute("SELECT * FROM events WHERE id = ?", (str(event_id),)) as cursor:
             row = await cursor.fetchone()
             if not row:
                 return None
@@ -610,7 +617,7 @@ class SQLiteAdapter:
         """Insert entity record"""
         await self.db.execute(
             """
-            INSERT INTO entities 
+            INSERT INTO entities
             (id, project_id, entity_type, name, description, properties, created_at)
             VALUES (?, ?, ?, ?, ?, ?, ?)
             """,
@@ -694,7 +701,7 @@ class SQLiteAdapter:
         """Insert relationship record"""
         await self.db.execute(
             """
-            INSERT INTO relationships 
+            INSERT INTO relationships
             (id, source_id, source_type, target_id, target_type, relation_type,
              strength, valid_from, valid_until, metadata, created_at)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -879,9 +886,7 @@ class SQLiteAdapter:
 
     # === EVENT-ENTITY LINKS ===
 
-    async def insert_event_entity_link(
-        self, event_id: UUID, entity_id: UUID, role: str
-    ) -> None:
+    async def insert_event_entity_link(self, event_id: UUID, entity_id: UUID, role: str) -> None:
         """Insert event-entity link"""
         await self.db.execute(
             """

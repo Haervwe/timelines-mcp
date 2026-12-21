@@ -23,7 +23,6 @@ from timelines_mcp.domain.models import (
     SourceType,
 )
 
-
 # ==========================================
 # PROPERTY VALUE TESTS
 # ==========================================
@@ -100,7 +99,7 @@ def test_entity_property_creation():
     """Test EntityProperty creation"""
     prop_value = PropertyValue(string_val="test")
     entity_prop = EntityProperty(key="name", value=prop_value)
-    
+
     assert entity_prop.key == "name"
     assert entity_prop.value.string_val == "test"
 
@@ -108,11 +107,11 @@ def test_entity_property_creation():
 def test_entity_property_key_min_length():
     """Test EntityProperty key must have minimum length"""
     prop_value = PropertyValue(string_val="test")
-    
+
     # Valid key with 1 character
     entity_prop = EntityProperty(key="x", value=prop_value)
     assert entity_prop.key == "x"
-    
+
     # Invalid key with 0 characters
     with pytest.raises(ValidationError) as exc_info:
         EntityProperty(key="", value=prop_value)
@@ -129,7 +128,7 @@ def test_entity_properties_get_existing():
     props = EntityProperties()
     prop_value = PropertyValue(string_val="value1")
     props.set("key1", prop_value)
-    
+
     retrieved = props.get("key1")
     assert retrieved is not None
     assert retrieved.string_val == "value1"
@@ -146,9 +145,9 @@ def test_entity_properties_set():
     """Test EntityProperties.set() creates property"""
     props = EntityProperties()
     prop_value = PropertyValue(number_val=Decimal("42"))
-    
+
     props.set("score", prop_value)
-    
+
     assert "score" in props.properties
     assert props.properties["score"].key == "score"
     assert props.properties["score"].value.number_val == Decimal("42")
@@ -157,11 +156,11 @@ def test_entity_properties_set():
 def test_entity_properties_set_overwrite():
     """Test EntityProperties.set() overwrites existing property"""
     props = EntityProperties()
-    
+
     # Set initial value
     props.set("key", PropertyValue(string_val="old"))
     assert props.get("key").string_val == "old"
-    
+
     # Overwrite with new value
     props.set("key", PropertyValue(string_val="new"))
     assert props.get("key").string_val == "new"
@@ -170,11 +169,11 @@ def test_entity_properties_set_overwrite():
 def test_entity_properties_multiple_keys():
     """Test EntityProperties with multiple keys"""
     props = EntityProperties()
-    
+
     props.set("name", PropertyValue(string_val="Alice"))
     props.set("age", PropertyValue(number_val=Decimal("30")))
     props.set("active", PropertyValue(boolean_val=True))
-    
+
     assert len(props.properties) == 3
     assert props.get("name").string_val == "Alice"
     assert props.get("age").number_val == Decimal("30")
@@ -189,10 +188,10 @@ def test_entity_properties_multiple_keys():
 def test_event_end_timestamp_after_timestamp():
     """Test Event validator: end_timestamp must be after timestamp"""
     from uuid import uuid4
-    
+
     start = datetime(2023, 1, 1, 10, 0, 0, tzinfo=UTC)
     end = datetime(2023, 1, 1, 11, 0, 0, tzinfo=UTC)
-    
+
     # Valid: end after start
     event = Event(
         timeline_id=uuid4(),
@@ -208,10 +207,10 @@ def test_event_end_timestamp_after_timestamp():
 def test_event_end_timestamp_validation_error():
     """Test Event validator rejects end_timestamp before timestamp"""
     from uuid import uuid4
-    
+
     start = datetime(2023, 1, 1, 10, 0, 0, tzinfo=UTC)
     end = datetime(2023, 1, 1, 9, 0, 0, tzinfo=UTC)  # Before start
-    
+
     with pytest.raises(ValidationError) as exc_info:
         Event(
             timeline_id=uuid4(),
@@ -226,9 +225,9 @@ def test_event_end_timestamp_validation_error():
 def test_event_end_timestamp_equal_validation_error():
     """Test Event validator rejects end_timestamp equal to timestamp"""
     from uuid import uuid4
-    
+
     same_time = datetime(2023, 1, 1, 10, 0, 0, tzinfo=UTC)
-    
+
     with pytest.raises(ValidationError) as exc_info:
         Event(
             timeline_id=uuid4(),
@@ -243,7 +242,7 @@ def test_event_end_timestamp_equal_validation_error():
 def test_event_end_timestamp_none_is_valid():
     """Test Event with None end_timestamp is valid"""
     from uuid import uuid4
-    
+
     event = Event(
         timeline_id=uuid4(),
         timestamp=datetime.now(UTC),
@@ -262,10 +261,10 @@ def test_event_end_timestamp_none_is_valid():
 def test_relationship_valid_until_after_valid_from():
     """Test Relationship validator: valid_until must be after valid_from"""
     from uuid import uuid4
-    
+
     start = datetime(2023, 1, 1, tzinfo=UTC)
     end = datetime(2023, 12, 31, tzinfo=UTC)
-    
+
     # Valid: end after start
     rel = Relationship(
         source_id=uuid4(),
@@ -283,10 +282,10 @@ def test_relationship_valid_until_after_valid_from():
 def test_relationship_valid_until_validation_error():
     """Test Relationship validator rejects valid_until before valid_from"""
     from uuid import uuid4
-    
+
     start = datetime(2023, 12, 31, tzinfo=UTC)
     end = datetime(2023, 1, 1, tzinfo=UTC)  # Before start
-    
+
     with pytest.raises(ValidationError) as exc_info:
         Relationship(
             source_id=uuid4(),
@@ -303,9 +302,9 @@ def test_relationship_valid_until_validation_error():
 def test_relationship_valid_until_equal_validation_error():
     """Test Relationship validator rejects valid_until equal to valid_from"""
     from uuid import uuid4
-    
+
     same_time = datetime(2023, 1, 1, tzinfo=UTC)
-    
+
     with pytest.raises(ValidationError) as exc_info:
         Relationship(
             source_id=uuid4(),
@@ -322,7 +321,7 @@ def test_relationship_valid_until_equal_validation_error():
 def test_relationship_valid_dates_none_is_valid():
     """Test Relationship with None valid_from and valid_until is valid"""
     from uuid import uuid4
-    
+
     rel = Relationship(
         source_id=uuid4(),
         source_type=SourceType.EVENT,
@@ -344,10 +343,10 @@ def test_relationship_valid_dates_none_is_valid():
 def test_participation_role_all_roles():
     """Test ParticipationRole.all_roles() returns all standard roles"""
     roles = ParticipationRole.all_roles()
-    
+
     assert isinstance(roles, list)
     assert len(roles) == 10  # All standard roles
-    
+
     # Verify all expected roles are present
     assert ParticipationRole.ACTOR in roles
     assert ParticipationRole.SUBJECT in roles
@@ -369,51 +368,29 @@ def test_participation_role_all_roles():
 def test_event_participation_role_normalization():
     """Test EventParticipation normalizes role to lowercase"""
     from uuid import uuid4
-    
+
     # Role with uppercase should be normalized
-    participation = EventParticipation(
-        event_id=uuid4(),
-        entity_id=uuid4(),
-        role="ACTOR"
-    )
+    participation = EventParticipation(event_id=uuid4(), entity_id=uuid4(), role="ACTOR")
     assert participation.role == "actor"
-    
+
     # Role with mixed case should be normalized
-    participation = EventParticipation(
-        event_id=uuid4(),
-        entity_id=uuid4(),
-        role="SubJect"
-    )
+    participation = EventParticipation(event_id=uuid4(), entity_id=uuid4(), role="SubJect")
     assert participation.role == "subject"
-    
+
     # Already lowercase role stays the same
-    participation = EventParticipation(
-        event_id=uuid4(),
-        entity_id=uuid4(),
-        role="location"
-    )
+    participation = EventParticipation(event_id=uuid4(), entity_id=uuid4(), role="location")
     assert participation.role == "location"
 
 
 def test_event_participation_role_min_length():
     """Test EventParticipation role must have minimum length"""
     from uuid import uuid4
-    
+
     # Valid role with 1 character
-    participation = EventParticipation(
-        event_id=uuid4(),
-        entity_id=uuid4(),
-        role="x"
-    )
+    participation = EventParticipation(event_id=uuid4(), entity_id=uuid4(), role="x")
     assert participation.role == "x"
-    
+
     # Invalid role with 0 characters
     with pytest.raises(ValidationError) as exc_info:
-        EventParticipation(
-            event_id=uuid4(),
-            entity_id=uuid4(),
-            role=""
-        )
+        EventParticipation(event_id=uuid4(), entity_id=uuid4(), role="")
     assert "role" in str(exc_info.value)
-
-

@@ -23,7 +23,7 @@ from .models import (
 class StorageAdapter(Protocol):
     """
     PURE CRUD interface - database adapters implement ONLY these methods.
-    
+
     NO complex queries. NO joins. NO business logic.
     Just: Create, Read, Update, Delete for each entity type.
     """
@@ -192,21 +192,15 @@ class StorageAdapter(Protocol):
     # EVENT-ENTITY LINKS (junction table)
     # ==========================================
 
-    async def insert_event_entity_link(
-        self, event_id: UUID, entity_id: UUID, role: str
-    ) -> None:
+    async def insert_event_entity_link(self, event_id: UUID, entity_id: UUID, role: str) -> None:
         """Insert event-entity link"""
         ...
 
-    async def get_event_entity_links_by_event(
-        self, event_id: UUID
-    ) -> list[tuple[UUID, str]]:
+    async def get_event_entity_links_by_event(self, event_id: UUID) -> list[tuple[UUID, str]]:
         """Get (entity_id, role) pairs for event"""
         ...
 
-    async def get_event_entity_links_by_entity(
-        self, entity_id: UUID
-    ) -> list[tuple[UUID, str]]:
+    async def get_event_entity_links_by_entity(self, entity_id: UUID) -> list[tuple[UUID, str]]:
         """Get (event_id, role) pairs for entity"""
         ...
 
@@ -224,7 +218,7 @@ MetadataFilter = dict[str, str | int | float | list[str]]
 class VectorAdapter(Protocol):
     """
     PURE vector operations - NO embedding generation.
-    
+
     Embeddings are always provided externally (from LLM calls).
     Adapter just stores and retrieves vectors.
     """
