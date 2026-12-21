@@ -8,7 +8,7 @@ from datetime import datetime
 from typing import Any, Literal
 
 from ..dependencies import get_service
-from ..domain.models import EventType
+from ..domain.models import EventType, StateDelta
 from ..server import mcp
 from ._common import (
     Scalar,
@@ -181,3 +181,89 @@ async def trace_causal_chain(
     event, _ = await require_event(service, event_id)
     paths = await service.trace_causal_chain(event.id, direction, max_depth)
     return [[event_to_dict(e) for e in path.events] for path in paths]
+
+
+@mcp.tool
+async def update_event(
+    event_id: str,
+    timestamp: datetime | None = None,
+    end_timestamp: datetime | None = None,
+    event_type: EventType | None = None,
+    description: str | None = None,
+    importance_score: float | None = None,
+    global_changes: dict[str, Scalar] | None = None,
+    entity_changes: dict[str, dict[str, Scalar]] | None = None,
+) -> dict[str, Any]:
+    """
+    Change an event. Omitted fields stay as they are.
+
+    A new description is embedded again, so search stays in step. If either
+    global_changes or entity_changes is given, the two together replace all of the
+    event's state changes; pass {} to both to clear them.
+
+    Args:
+        event_id: UUID of the event
+        timestamp: New ISO 8601 time (naive values are treated as UTC)
+        end_timestamp: New end time
+        event_type: New semantic type
+        description: New description
+        importance_score: New importance, 0.0 to 1.0
+        global_changes: World properties this event sets
+        entity_changes: Per-entity properties this event sets, keyed by entity UUID
+
+    Returns:
+        The updated event
+    """
+    service = await get_service()
+    event, _ = await require_event(service, event_id)
+
+    state_delta = None
+    if global_changes is not None or entity_changes is not None:
+        state_delta = build_state_delta(global_changes, entity_changes) or StateDelta()
+
+    updated = await service.update_event(
+        event.id,
+        timestamp=to_utc(timestamp),
+        end_timestamp=to_utc(end_timestamp),
+        event_type=event_type,
+        description=description,
+        importance_score=(
+            None if importance_score is None else to_decimal(importance_score, "importance_score")
+        ),
+        state_delta=state_delta,
+    )
+    return event_to_dict(updated)
+
+
+@mcp.tool
+async def delete_event(event_id: str) -> dict[str, Any]:
+    """
+    Permanently delete an event, with its entity links and causal links.
+
+    This cannot be undone.
+
+    Args:
+        event_id: UUID of the event
+    """
+    service = await get_service()
+    event, _ = await require_event(service, event_id)
+    await service.delete_event(event.id)
+    return {"id": str(event.id), "deleted": True}
+
+
+@mcp.tool
+async def remove_causality(cause_event_id: str, effect_event_id: str) -> dict[str, Any]:
+    """
+    Remove the causal link recorded with establish_causality. Both events are kept.
+
+    Args:
+        cause_event_id: UUID of the cause
+        effect_event_id: UUID of the effect
+    """
+    service = await get_service()
+    cause, _ = await require_event(service, cause_event_id)
+    effect, _ = await require_event(service, effect_event_id)
+    removed = await service.remove_causality(cause.id, effect.id)
+    if not removed:
+        raise ValueError(f"No causal link from event {cause.id} to event {effect.id}")
+    return {"cause_event_id": str(cause.id), "effect_event_id": str(effect.id), "removed": removed}

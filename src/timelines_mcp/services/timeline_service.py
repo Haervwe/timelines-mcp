@@ -13,7 +13,10 @@ For now, it mostly delegates to TimelineRepository.
 
 from datetime import datetime
 from decimal import Decimal
+from typing import Any
 from uuid import UUID
+
+from pydantic import BaseModel
 
 from ..domain.models import (
     Entity,
@@ -27,10 +30,18 @@ from ..domain.models import (
     SourceType,
     StateDelta,
     Timeline,
+    TimelineStatus,
     WorldState,
 )
 from ..domain.protocols import EmbeddingProvider
 from ..domain.repository import TimelineRepository
+
+
+def _changed[M: BaseModel](model: M, **changes: Any) -> M:
+    """Copy a model with the given fields replaced, skipping None (meaning "keep")
+    and validating the result like a newly built model."""
+    updates = {k: v for k, v in changes.items() if v is not None}
+    return type(model).model_validate({**model.model_dump(), **updates})
 
 
 class TimelineService:
@@ -278,6 +289,122 @@ class TimelineService:
         """Trace causal chains"""
         forward = direction.lower() in ("forward", "effects", "consequences")
         return await self._repo.trace_causality(event_id, max_depth, forward)
+
+    # === Editing ===
+    #
+    # In the update methods, None means "leave this field as it is".
+
+    async def update_project(
+        self, project_id: UUID, name: str | None = None, description: str | None = None
+    ) -> Project:
+        """Rename a project or change its description"""
+        project = await self._repo.get_project(project_id)
+        if project is None:
+            raise ValueError(f"Project {project_id} not found")
+        project = _changed(project, name=name, description=description)
+        await self._repo.update_project(project)
+        return project
+
+    async def update_timeline(
+        self,
+        timeline_id: UUID,
+        name: str | None = None,
+        description: str | None = None,
+        status: TimelineStatus | None = None,
+    ) -> Timeline:
+        """Change a timeline's name, description or status"""
+        timeline = await self._repo.get_timeline(timeline_id)
+        if timeline is None:
+            raise ValueError(f"Timeline {timeline_id} not found")
+        timeline = _changed(timeline, name=name, description=description, status=status)
+        await self._repo.update_timeline(timeline)
+        return timeline
+
+    async def update_event(
+        self,
+        event_id: UUID,
+        timestamp: datetime | None = None,
+        end_timestamp: datetime | None = None,
+        event_type: EventType | None = None,
+        description: str | None = None,
+        importance_score: Decimal | None = None,
+        state_delta: StateDelta | None = None,
+    ) -> Event:
+        """Change an event. A new description is embedded again for search."""
+        event = await self._repo.get_event(event_id)
+        if event is None:
+            raise ValueError(f"Event {event_id} not found")
+        updated = _changed(
+            event,
+            timestamp=timestamp,
+            end_timestamp=end_timestamp,
+            event_type=event_type,
+            description=description,
+            importance_score=importance_score,
+            state_delta=state_delta,
+        )
+        await self._repo.update_event(updated)
+
+        if updated.description != event.description:
+            vector = await self._embed_for_index(updated.description)
+            if vector:
+                await self._repo.index_event(updated.id, updated.timeline_id, vector)
+
+        return updated
+
+    async def update_entity(
+        self,
+        entity_id: UUID,
+        name: str | None = None,
+        description: str | None = None,
+        entity_type: EntityType | None = None,
+    ) -> Entity:
+        """Change an entity. A new name or description is embedded again for search."""
+        entity = await self._repo.get_entity(entity_id)
+        if entity is None:
+            raise ValueError(f"Entity {entity_id} not found")
+        updated = _changed(entity, name=name, description=description, entity_type=entity_type)
+        await self._repo.update_entity(updated)
+
+        old_text = self.entity_text(entity.name, entity.description)
+        new_text = self.entity_text(updated.name, updated.description)
+        if new_text != old_text:
+            vector = await self._embed_for_index(new_text)
+            if vector:
+                await self._repo.index_entity(updated.id, updated.project_id, vector)
+
+        return updated
+
+    # === Deleting ===
+    #
+    # Deletes also remove what depends on the record: entity links, relationships
+    # and the search index entries.
+
+    async def delete_project(self, project_id: UUID) -> None:
+        """Delete a project and everything in it"""
+        await self._repo.delete_project(project_id)
+
+    async def delete_timeline(self, timeline_id: UUID) -> None:
+        """Delete a timeline, its forks and their events"""
+        await self._repo.delete_timeline(timeline_id)
+
+    async def delete_event(self, event_id: UUID) -> None:
+        """Delete an event"""
+        await self._repo.delete_event(event_id)
+
+    async def delete_entity(self, entity_id: UUID) -> None:
+        """Delete an entity"""
+        await self._repo.delete_entity(entity_id)
+
+    async def unlink_event_entity(
+        self, event_id: UUID, entity_id: UUID, role: str | None = None
+    ) -> None:
+        """Remove an entity from an event, for one role or for all of them"""
+        await self._repo.unlink_event_entity(event_id, entity_id, role)
+
+    async def remove_causality(self, cause_event_id: UUID, effect_event_id: UUID) -> int:
+        """Remove the causal link between two events, returning how many were removed"""
+        return await self._repo.delete_causal_links(cause_event_id, effect_event_id)
 
     # === Semantic Search ===
 
