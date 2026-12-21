@@ -66,6 +66,22 @@ ruff format .
 python -m timelines_mcp.server
 ```
 
+## MCP Tools
+
+All tools check that the caller owns the project a resource belongs to. Timestamps are ISO 8601 (naive values are treated as UTC).
+
+| Area | Tools |
+|------|-------|
+| Projects | `create_project`, `list_projects`, `get_project` |
+| Timelines & forks | `create_timeline`, `get_timeline`, `list_timelines`, `get_timeline_tree`, `fork_timeline` |
+| Events | `add_event`, `get_event`, `query_events`, `get_recent_events` |
+| Entities & links | `create_entity`, `get_entity`, `list_entities`, `link_entity_to_event`, `get_event_entities`, `get_entity_events`, `get_events_at_location`, `get_character_interactions` |
+| Causality | `establish_causality`, `trace_causal_chain` |
+| State | `reconstruct_state`, `save_checkpoint` |
+| Semantic search | `search_similar_events`, `search_similar_entities` (plain-text queries; the server embeds events and entities on creation) |
+
+`add_event` accepts `global_changes` and `entity_changes` (keyed by entity id) as plain JSON values; `reconstruct_state` replays them to answer "what was true at time T".
+
 ## License
 
 See LICENSE file for details.
