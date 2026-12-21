@@ -23,9 +23,7 @@ fi
 cat > .env << 'EOF'
 # Storage Configuration
 STORAGE_ADAPTER=sqlite
-SQLITE_PATH=./data/timelines.db
 VECTOR_ADAPTER=chroma
-CHROMA_PERSIST_DIR=./data/chroma
 
 # Server Transport
 FASTMCP_TRANSPORT=http
