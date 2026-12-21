@@ -1,5 +1,7 @@
 # timelines-mcp
 
+[![CI](https://github.com/Haervwe/timelines-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/Haervwe/timelines-mcp/actions/workflows/ci.yml)
+
 MCP server to aid LLMs in maintaining coherent long generations for time dependent narratives (fiction / history).
 
 ## Overview
