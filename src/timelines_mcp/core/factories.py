@@ -4,9 +4,12 @@ Factory Functions - Instantiate adapters based on configuration
 Clear, simple names. No abbreviations.
 """
 
-from ..domain.protocols import StorageAdapter, VectorAdapter
+from ..domain.protocols import EmbeddingProvider, StorageAdapter, VectorAdapter
 from ..settings.config import (
     DatabaseConfig,
+)
+from ..settings.config import (
+    EmbeddingProvider as EmbeddingProviderEnum,
 )
 from ..settings.config import (
     StorageAdapter as StorageAdapterEnum,
@@ -63,6 +66,37 @@ def get_vector_adapter(config: DatabaseConfig | None = None) -> VectorAdapter:
 
     else:
         raise ValueError(f"Unknown vector adapter: {cfg.vector_adapter}")
+
+
+def get_embedding_provider(config: DatabaseConfig | None = None) -> EmbeddingProvider | None:
+    """Factory for embedding provider based on config
+
+    Returns:
+        EmbeddingProvider implementation, or None when EMBEDDING_PROVIDER=none
+    """
+    cfg = config or default_config
+
+    if cfg.embedding_provider == EmbeddingProviderEnum.LOCAL:
+        from .embeddings import LocalEmbeddingProvider
+
+        return LocalEmbeddingProvider()
+
+    elif cfg.embedding_provider == EmbeddingProviderEnum.OPENAI:
+        if not cfg.embedding_model:
+            raise ValueError("EMBEDDING_MODEL must be set when EMBEDDING_PROVIDER=openai")
+        from .embeddings import OpenAICompatibleEmbeddingProvider
+
+        return OpenAICompatibleEmbeddingProvider(
+            base_url=cfg.embedding_base_url,
+            model=cfg.embedding_model,
+            api_key=cfg.embedding_api_key,
+        )
+
+    elif cfg.embedding_provider == EmbeddingProviderEnum.NONE:
+        return None
+
+    else:
+        raise ValueError(f"Unknown embedding provider: {cfg.embedding_provider}")
 
 
 async def initialize_storage(storage: StorageAdapter) -> None:

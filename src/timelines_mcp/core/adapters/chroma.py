@@ -102,11 +102,7 @@ class ChromaAdapter:
         if not self.collection:
             raise RuntimeError("Collection not initialized. Call initialize() first.")
 
-        # Convert metadata filter to Chroma format if provided
-        where = None
-        if metadata_filter:
-            # Chroma uses string values in where clauses
-            where = {k: str(v) for k, v in metadata_filter.items()}
+        where = self._build_where(metadata_filter)
 
         results = self.collection.query(
             query_embeddings=[query_embedding],
@@ -126,6 +122,27 @@ class ChromaAdapter:
         scores = [1.0 - (d / 2.0) for d in distances]
 
         return list(zip(ids, scores))
+
+    @staticmethod
+    def _build_where(
+        metadata_filter: dict[str, str | int | float | list[str]] | None,
+    ) -> dict | None:
+        """Convert a flat metadata filter into a Chroma where clause.
+
+        Values are compared as strings (metadata is stored as strings). A list value
+        becomes an $in clause, and several keys are combined with $and.
+        """
+        if not metadata_filter:
+            return None
+        clauses: list[dict] = []
+        for key, value in metadata_filter.items():
+            if isinstance(value, list):
+                clauses.append({key: {"$in": [str(v) for v in value]}})
+            else:
+                clauses.append({key: str(value)})
+        if len(clauses) == 1:
+            return clauses[0]
+        return {"$and": clauses}
 
     async def get_vector_by_id(self, id: str) -> tuple[list[float], dict] | None:
         """Get vector and metadata by ID"""

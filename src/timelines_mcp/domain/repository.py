@@ -29,7 +29,7 @@ from .models import (
     TimelineSummary,
     WorldState,
 )
-from .protocols import StorageAdapter, VectorAdapter
+from .protocols import MetadataFilter, StorageAdapter, VectorAdapter
 
 
 class TimelineRepository:
@@ -44,6 +44,11 @@ class TimelineRepository:
         """Inject CRUD adapter"""
         self._storage = storage
         self._vector = vector
+
+    @property
+    def has_vector(self) -> bool:
+        """True when a vector store is configured for semantic search"""
+        return self._vector is not None
 
     async def initialize(self) -> None:
         """Initialize storage"""
@@ -641,7 +646,7 @@ class TimelineRepository:
     async def index_event(
         self, event_id: UUID, timeline_id: UUID, embedding: list[float]
     ) -> None:
-        """Index event - embedding provided externally"""
+        """Index event - embedding provided by the caller or the service"""
         if not self._vector:
             return
         await self._vector.insert_vector(
@@ -650,17 +655,42 @@ class TimelineRepository:
             metadata={"timeline_id": str(timeline_id), "type": "event"},
         )
 
+    async def index_entity(
+        self, entity_id: UUID, project_id: UUID, embedding: list[float]
+    ) -> None:
+        """Index entity - embedding provided by the caller or the service"""
+        if not self._vector:
+            return
+        await self._vector.insert_vector(
+            id=str(entity_id),
+            embedding=embedding,
+            metadata={"project_id": str(project_id), "type": "entity"},
+        )
+
     async def search_similar_events(
         self, query_embedding: list[float], timeline_ids: list[UUID] | None = None, limit: int = 10
     ) -> list[tuple[UUID, float]]:
-        """Semantic search - embedding provided externally"""
+        """Semantic search over events, optionally limited to some timelines"""
         if not self._vector:
             return []
 
-        metadata_filter = {}
+        metadata_filter: MetadataFilter = {"type": "event"}
         if timeline_ids:
-            # Note: simplified - real implementation might need multiple queries
-            metadata_filter["type"] = "event"
+            metadata_filter["timeline_id"] = [str(t) for t in timeline_ids]
+
+        results = await self._vector.search_vectors(query_embedding, limit, metadata_filter)
+        return [(UUID(id_str), score) for id_str, score in results]
+
+    async def search_similar_entities(
+        self, query_embedding: list[float], project_id: UUID | None = None, limit: int = 10
+    ) -> list[tuple[UUID, float]]:
+        """Semantic search over entities, optionally limited to one project"""
+        if not self._vector:
+            return []
+
+        metadata_filter: MetadataFilter = {"type": "entity"}
+        if project_id:
+            metadata_filter["project_id"] = str(project_id)
 
         results = await self._vector.search_vectors(query_embedding, limit, metadata_filter)
         return [(UUID(id_str), score) for id_str, score in results]

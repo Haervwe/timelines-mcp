@@ -27,6 +27,14 @@ class VectorAdapter(str, Enum):
     QDRANT = "qdrant"
 
 
+class EmbeddingProvider(str, Enum):
+    """Who turns text into vectors for semantic search"""
+
+    LOCAL = "local"  # Chroma's bundled all-MiniLM-L6-v2 (ONNX, CPU)
+    OPENAI = "openai"  # Any OpenAI-compatible /embeddings endpoint
+    NONE = "none"  # Server never embeds; callers must pass vectors
+
+
 @dataclass
 class DatabaseConfig:
     """Database configuration"""
@@ -50,6 +58,12 @@ class DatabaseConfig:
     # Chroma settings
     chroma_persist_dir: Path = Path("./data/chroma_db")
     chroma_embedding_model: str = "all-MiniLM-L6-v2"
+
+    # Embeddings
+    embedding_provider: EmbeddingProvider = EmbeddingProvider.LOCAL
+    embedding_base_url: str = "http://localhost:8080/v1"
+    embedding_model: str = ""
+    embedding_api_key: str = ""
 
     # Qdrant settings (for production)
     qdrant_host: str = "localhost"
@@ -79,6 +93,13 @@ class DatabaseConfig:
             # Chroma
             chroma_persist_dir=Path(os.getenv("CHROMA_PERSIST_DIR", "./data/chroma_db")),
             chroma_embedding_model=os.getenv("CHROMA_EMBEDDING_MODEL", "all-MiniLM-L6-v2"),
+            # Embeddings
+            embedding_provider=EmbeddingProvider(
+                os.getenv("EMBEDDING_PROVIDER", EmbeddingProvider.LOCAL.value)
+            ),
+            embedding_base_url=os.getenv("EMBEDDING_BASE_URL", "http://localhost:8080/v1"),
+            embedding_model=os.getenv("EMBEDDING_MODEL", ""),
+            embedding_api_key=os.getenv("EMBEDDING_API_KEY", ""),
             # Qdrant
             qdrant_host=os.getenv("QDRANT_HOST", "localhost"),
             qdrant_port=int(os.getenv("QDRANT_PORT", "6333")),
