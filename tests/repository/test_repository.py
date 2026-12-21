@@ -1541,38 +1541,8 @@ async def test_trace_causality_nonexistent_start(repository):
 
 
 # ==========================================
-# COMPRESSION & SUMMARIZATION
+# SUMMARY
 # ==========================================
-
-
-async def test_compress_events(repository):
-    """Test compressing old, low-importance events"""
-    user_id = uuid4()
-    project = await repository.create_project(user_id=user_id, name="Test Project")
-    timeline = await repository.create_timeline(
-        project_id=project.id, user_id=user_id, name="Test Timeline"
-    )
-
-    now = datetime.now(UTC)
-    old_event = await repository.add_event(
-        timeline_id=timeline.id,
-        timestamp=now - timedelta(days=30),
-        event_type=EventType.OBSERVATION,
-        description="Old unimportant event",
-        importance_score=Decimal("0.3"),
-    )
-    old_event.detail_level = 2
-    await repository._storage.update_event(old_event)
-
-    count = await repository.compress_events(
-        timeline.id, before=now - timedelta(days=1), min_importance=Decimal("0.5")
-    )
-
-    assert count == 1
-
-    # Check event was compressed
-    updated = await repository.get_event(old_event.id)
-    assert updated.detail_level == 1
 
 
 async def test_get_timeline_summary(repository):
@@ -1611,8 +1581,19 @@ async def test_get_timeline_summary(repository):
     )
 
     assert summary.event_count == 3
-    assert summary.first_event is not None
-    assert summary.last_event is not None
+    assert summary.first_event == now - timedelta(hours=3)
+    assert summary.last_event == now - timedelta(hours=1)
+    assert [e.description for e in summary.recent_events] == ["Event 1", "Event 2", "Event 3"]
+    assert [e.description for e in summary.important_events] == ["Event 1"]
+
+    earlier = await repository.get_timeline_summary(
+        timeline.id, at_time=now - timedelta(hours=2), recency_window=1
+    )
+    assert earlier.event_count == 2
+    assert [e.description for e in earlier.recent_events] == ["Event 2"]
+    assert (
+        await repository.get_timeline_summary(timeline.id, recency_window=0)
+    ).recent_events == []
 
 
 async def test_get_timeline_summary_empty(repository):

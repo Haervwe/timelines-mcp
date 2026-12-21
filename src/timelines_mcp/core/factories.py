@@ -26,7 +26,7 @@ def get_storage_adapter(config: DatabaseConfig | None = None) -> StorageAdapter:
     """Factory for storage adapter based on config
 
     Returns:
-        StorageAdapter implementation (SQLite or Postgres)
+        StorageAdapter implementation (SQLite)
     """
     cfg = config or default_config
 
@@ -34,12 +34,6 @@ def get_storage_adapter(config: DatabaseConfig | None = None) -> StorageAdapter:
         from .adapters.sqlite import SQLiteAdapter
 
         return SQLiteAdapter(db_path=cfg.sqlite_path)
-
-    elif cfg.storage_adapter == StorageAdapterEnum.POSTGRES:
-        # TODO: Implement PostgresAdapter when ready for production
-        raise NotImplementedError(
-            "PostgreSQL adapter not yet implemented. Set STORAGE_ADAPTER=sqlite in .env for now."
-        )
 
     else:
         raise ValueError(f"Unknown storage adapter: {cfg.storage_adapter}")
@@ -49,7 +43,7 @@ def get_vector_adapter(config: DatabaseConfig | None = None) -> VectorAdapter:
     """Factory for vector adapter based on config
 
     Returns:
-        VectorAdapter implementation (Chroma or Qdrant)
+        VectorAdapter implementation (Chroma)
     """
     cfg = config or default_config
 
@@ -57,12 +51,6 @@ def get_vector_adapter(config: DatabaseConfig | None = None) -> VectorAdapter:
         from .adapters.chroma import ChromaAdapter
 
         return ChromaAdapter(persist_directory=str(cfg.chroma_persist_dir))
-
-    elif cfg.vector_adapter == VectorAdapterEnum.QDRANT:
-        # TODO: Implement QdrantAdapter when ready for production
-        raise NotImplementedError(
-            "Qdrant adapter not yet implemented. Set VECTOR_ADAPTER=chroma in .env for now."
-        )
 
     else:
         raise ValueError(f"Unknown vector adapter: {cfg.vector_adapter}")

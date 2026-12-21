@@ -44,14 +44,12 @@ class StorageAdapter(str, Enum):
     """Storage backend options"""
 
     SQLITE = "sqlite"
-    POSTGRES = "postgres"
 
 
 class VectorAdapter(str, Enum):
     """Vector backend options"""
 
     CHROMA = "chroma"
-    QDRANT = "qdrant"
 
 
 class EmbeddingProvider(str, Enum):
@@ -72,13 +70,6 @@ class DatabaseConfig:
     # SQLite settings
     sqlite_path: Path = field(default_factory=_default_sqlite_path)
 
-    # PostgreSQL settings (for production)
-    postgres_host: str = "localhost"
-    postgres_port: int = 5432
-    postgres_user: str = "timelines"
-    postgres_password: str = ""
-    postgres_database: str = "timelines"
-
     # Vector backend
     vector_adapter: VectorAdapter = VectorAdapter.CHROMA
 
@@ -92,11 +83,6 @@ class DatabaseConfig:
     embedding_model: str = ""
     embedding_api_key: str = ""
 
-    # Qdrant settings (for production)
-    qdrant_host: str = "localhost"
-    qdrant_port: int = 6333
-    qdrant_api_key: str = ""
-
     @classmethod
     def from_env(cls) -> "DatabaseConfig":
         """Load configuration from environment variables"""
@@ -107,12 +93,6 @@ class DatabaseConfig:
             ),
             # SQLite
             sqlite_path=_path_from_env("SQLITE_PATH", _default_sqlite_path()),
-            # PostgreSQL
-            postgres_host=os.getenv("POSTGRES_HOST", "localhost"),
-            postgres_port=int(os.getenv("POSTGRES_PORT", "5432")),
-            postgres_user=os.getenv("POSTGRES_USER", "timelines"),
-            postgres_password=os.getenv("POSTGRES_PASSWORD", ""),
-            postgres_database=os.getenv("POSTGRES_DATABASE", "timelines"),
             # Vector backend
             vector_adapter=VectorAdapter(os.getenv("VECTOR_ADAPTER", VectorAdapter.CHROMA.value)),
             # Chroma
@@ -125,10 +105,6 @@ class DatabaseConfig:
             embedding_base_url=os.getenv("EMBEDDING_BASE_URL", "http://localhost:8080/v1"),
             embedding_model=os.getenv("EMBEDDING_MODEL", ""),
             embedding_api_key=os.getenv("EMBEDDING_API_KEY", ""),
-            # Qdrant
-            qdrant_host=os.getenv("QDRANT_HOST", "localhost"),
-            qdrant_port=int(os.getenv("QDRANT_PORT", "6333")),
-            qdrant_api_key=os.getenv("QDRANT_API_KEY", ""),
         )
 
 

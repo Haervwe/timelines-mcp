@@ -1,3 +1,6 @@
+# Local databases (SQLite and Chroma)
+data/
+
 # LLM documentation and planning files
 .llm/
 

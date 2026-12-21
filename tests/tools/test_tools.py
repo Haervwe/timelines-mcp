@@ -495,6 +495,32 @@ class TestState:
             await add(call, timeline, T1, "x", entity_changes={"bad": {"a": 1}})
 
 
+class TestSummary:
+    async def test_summary(self, call, timeline, user):
+        empty = await call("get_timeline_summary", timeline_id=timeline["id"])
+        assert empty["event_count"] == 0
+        assert empty["first_event"] is None
+        assert empty["recent_events"] == []
+
+        await add(call, timeline, T1, "first", importance_score=0.9)
+        await add(call, timeline, T2, "second")
+        await add(call, timeline, T3, "third", importance_score=0.8)
+        await add(call, timeline, T4, "fourth")
+
+        summary = await call(
+            "get_timeline_summary", timeline_id=timeline["id"], at_time=T3, recent_limit=2
+        )
+        assert summary["event_count"] == 3
+        assert summary["first_event"].startswith("2024-01-01")
+        assert summary["last_event"].startswith("2024-01-03")
+        assert [e["description"] for e in summary["recent_events"]] == ["second", "third"]
+        assert [e["description"] for e in summary["important_events"]] == ["first", "third"]
+
+        user.user_id = USER_B
+        with pytest.raises(ToolError, match="Access denied"):
+            await call("get_timeline_summary", timeline_id=timeline["id"])
+
+
 # ==========================================
 # Semantic search
 # ==========================================
