@@ -172,7 +172,7 @@ async def example_swap_databases():
     print("\n=== Testing Database Portability ===\n")
 
     # Scenario 1: SQLite + Chroma (local/testing)
-    config_local = DatabaseConfig(
+    _config_local = DatabaseConfig(
         storage_adapter="sqlite",
         vector_adapter="chroma",
     )

@@ -30,8 +30,6 @@ from timelines_mcp.domain.models import (
     WorldState,
 )
 
-
-
 _exit_status = 0
 
 
@@ -62,8 +60,7 @@ class PropertyValueFactory(ModelFactory[PropertyValue]):
     def build(cls, **kwargs):
         """Build with only one value set"""
         if not any(
-            k in kwargs
-            for k in ["string_val", "number_val", "boolean_val", "datetime_val"]
+            k in kwargs for k in ["string_val", "number_val", "boolean_val", "datetime_val"]
         ):
             # Default to string value if none specified
             kwargs["string_val"] = "test_value"
@@ -126,13 +123,14 @@ class EventFactory(ModelFactory[Event]):
         # Set end_timestamp to None by default if not specified
         if "end_timestamp" not in kwargs:
             kwargs["end_timestamp"] = None
-        
+
         # If both are provided, validate before building
         if kwargs.get("end_timestamp") and "timestamp" in kwargs:
             if kwargs["end_timestamp"] <= kwargs["timestamp"]:
                 from datetime import timedelta
+
                 kwargs["end_timestamp"] = kwargs["timestamp"] + timedelta(hours=1)
-        
+
         return super().build(**kwargs)
 
 
@@ -156,13 +154,14 @@ class RelationshipFactory(ModelFactory[Relationship]):
             kwargs["valid_from"] = None
         if "valid_until" not in kwargs:
             kwargs["valid_until"] = None
-        
+
         # If both are provided, validate before building
         if kwargs.get("valid_from") and kwargs.get("valid_until"):
             if kwargs["valid_until"] <= kwargs["valid_from"]:
                 from datetime import timedelta
+
                 kwargs["valid_until"] = kwargs["valid_from"] + timedelta(days=1)
-        
+
         return super().build(**kwargs)
 
 
@@ -170,6 +169,7 @@ class StateSnapshotFactory(ModelFactory[StateSnapshot]):
     """Factory for StateSnapshot entities"""
 
     __model__ = StateSnapshot
+
 
 # ==========================================
 # Helper Functions

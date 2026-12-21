@@ -87,9 +87,7 @@ class DatabaseConfig:
             postgres_password=os.getenv("POSTGRES_PASSWORD", ""),
             postgres_database=os.getenv("POSTGRES_DATABASE", "timelines"),
             # Vector backend
-            vector_adapter=VectorAdapter(
-                os.getenv("VECTOR_ADAPTER", VectorAdapter.CHROMA.value)
-            ),
+            vector_adapter=VectorAdapter(os.getenv("VECTOR_ADAPTER", VectorAdapter.CHROMA.value)),
             # Chroma
             chroma_persist_dir=Path(os.getenv("CHROMA_PERSIST_DIR", "./data/chroma_db")),
             chroma_embedding_model=os.getenv("CHROMA_EMBEDDING_MODEL", "all-MiniLM-L6-v2"),

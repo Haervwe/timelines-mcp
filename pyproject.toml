@@ -38,6 +38,10 @@ target-version = "py312"
 select = ["E", "F", "I", "N", "W", "UP"]
 ignore = []
 
+[tool.ruff.lint.per-file-ignores]
+# Re-exports adapter fixtures for the repository tests; pytest resolves them by name.
+"tests/repository/conftest.py" = ["F401", "F811"]
+
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
