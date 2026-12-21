@@ -36,7 +36,7 @@ def get_user_id() -> UUID:
         user_id_str = claims["sub"]
         try:
             return UUID(user_id_str)
-        except (ValueError, TypeError) as e:
+        except (ValueError, TypeError, AttributeError) as e:
             raise ValueError(f"Invalid user_id format in JWT: {user_id_str}") from e
 
     # Check for headers (HTTP mode without proper auth setup)

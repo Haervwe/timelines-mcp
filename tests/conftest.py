@@ -32,11 +32,20 @@ from timelines_mcp.domain.models import (
 
 
 
+_exit_status = 0
+
+
+def pytest_sessionfinish(session, exitstatus):  # type: ignore
+    """Remember the final status so the forced exit below doesn't hide failures"""
+    global _exit_status
+    _exit_status = int(exitstatus)
+
+
 def pytest_unconfigure(config):  # type: ignore
     """Force exit after all plugins finish, including coverage reporting"""
     # ChromaDB background threads prevent clean exit
     # This runs after coverage plugin completes its reporting
-    os._exit(0)
+    os._exit(_exit_status)
 
 
 # ==========================================
