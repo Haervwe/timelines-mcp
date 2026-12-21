@@ -38,9 +38,6 @@ jobs:
     name: Type check (advisory)
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # mypy --strict still reports errors on main. This job shows them without
-    # blocking merges; drop continue-on-error once they are fixed.
-    continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -49,7 +46,21 @@ jobs:
           enable-cache: true
       # --locked fails the job if uv.lock is out of date with pyproject.toml.
       - run: uv sync --locked
-      - run: uv run mypy src
+      # mypy --strict still reports errors on main. The step reports them in the
+      # job summary without failing the check; drop continue-on-error once they
+      # are fixed so that new type errors block merges.
+      - name: Mypy
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          uv run mypy src | tee mypy.log || status=$?
+          {
+            echo "### mypy"
+            echo '```'
+            tail -n 1 mypy.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "${status:-0}"
 
   test:
     name: Tests and coverage (Python ${{ matrix.python-version }})
