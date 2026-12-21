@@ -188,6 +188,9 @@ class TimelineRepository:
         events = await self._storage.get_events_by_timeline(source_timeline_id)
         events_to_copy = [e for e in events if e.timestamp <= from_timestamp]
 
+        # Source event id -> id of its copy in the fork
+        copies: dict[UUID, UUID] = {}
+
         for event in events_to_copy:
             new_event = Event(
                 timeline_id=forked.id,
@@ -198,8 +201,42 @@ class TimelineRepository:
                 importance_score=event.importance_score,
                 detail_level=event.detail_level,
                 state_delta=event.state_delta,
+                metadata=event.metadata,
             )
             await self._storage.insert_event(new_event)
+            copies[event.id] = new_event.id
+
+        for source_id, copy_id in copies.items():
+            # Entities keep their role in the copied event
+            links = await self._storage.get_event_entity_links_by_event(source_id)
+            for entity_id, role in links:
+                await self._storage.insert_event_entity_link(copy_id, entity_id, role)
+
+            # Relationships between two copied events are rebuilt between the copies.
+            # A link to an event after the fork point (or in another timeline) is dropped.
+            rels = await self._storage.get_relationships_by_source(source_id, SourceType.EVENT)
+            for rel in rels:
+                if rel.target_type != SourceType.EVENT or rel.target_id not in copies:
+                    continue
+                await self._storage.insert_relationship(
+                    Relationship(
+                        source_id=copy_id,
+                        source_type=SourceType.EVENT,
+                        target_id=copies[rel.target_id],
+                        target_type=SourceType.EVENT,
+                        relation_type=rel.relation_type,
+                        strength=rel.strength,
+                        valid_from=rel.valid_from,
+                        valid_until=rel.valid_until,
+                        metadata=rel.metadata,
+                    )
+                )
+
+            # The copy has the same description, so it reuses the source's embedding
+            if self._vector:
+                stored = await self._vector.get_vector_by_id(str(source_id))
+                if stored:
+                    await self.index_event(copy_id, forked.id, list(stored[0]))
 
         return forked
 

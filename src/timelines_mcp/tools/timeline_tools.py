@@ -116,7 +116,8 @@ async def fork_timeline(
     Fork a timeline at a point in time to explore an alternate branch.
 
     All events at or before from_timestamp are copied into the new (hypothetical)
-    timeline; later events are not.
+    timeline; later events are not. The copies get new ids and keep their entity
+    links, the causal links between them, and their place in semantic search.
 
     Args:
         timeline_id: UUID of the timeline to fork

@@ -11,7 +11,7 @@ from uuid import uuid4
 
 import pytest
 
-from timelines_mcp.domain.models import EntityType, EventType, RelationType
+from timelines_mcp.domain.models import EntityType, EventType, RelationType, SourceType
 from timelines_mcp.services.timeline_service import TimelineContext, TimelineService
 
 T0 = datetime(2024, 1, 1, tzinfo=UTC)
@@ -62,6 +62,32 @@ class TestTimelines:
         assert fork.parent_timeline_id == timeline.id
         events = await service.query_events(fork.id)
         assert [e.description for e in events] == ["before"]
+
+    async def test_fork_without_vector_store_copies_events(self, service_no_vector):
+        project = await service_no_vector.create_project(uuid4(), "Saga")
+        timeline = await service_no_vector.create_timeline(project.id, project.user_id, "Main")
+        await service_no_vector.add_event(timeline.id, T0, EventType.OBSERVATION, "before")
+
+        fork = await service_no_vector.fork_timeline(timeline.id, "What if", T0)
+
+        assert len(await service_no_vector.query_events(fork.id)) == 1
+
+    async def test_fork_skips_unindexed_events_and_other_relationships(self, service_no_embedder):
+        svc = service_no_embedder
+        project = await svc.create_project(uuid4(), "Saga")
+        timeline = await svc.create_timeline(project.id, project.user_id, "Main")
+        event = await svc.add_event(timeline.id, T0, EventType.OBSERVATION, "before")
+        entity = await svc.create_entity(project.id, EntityType.CHARACTER, "Aria", "A knight")
+        # A relationship from an event to something that is not an event is not copied
+        await svc._repo.create_relationship(
+            event.id, SourceType.EVENT, entity.id, SourceType.ENTITY, RelationType.REFERENTIAL
+        )
+
+        fork = await svc.fork_timeline(timeline.id, "What if", T0)
+
+        (copy,) = await svc.query_events(fork.id)
+        assert await svc._repo.get_relationships(copy.id) == []
+        assert await svc._repo._vector.get_vector_by_id(str(copy.id)) is None
 
 
 class TestEvents:
