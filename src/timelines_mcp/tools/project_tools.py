@@ -62,3 +62,39 @@ async def get_project(project_id: str) -> dict[str, Any]:
     service = await get_service()
     project = await require_project(service, project_id)
     return project_to_dict(project)
+
+
+@mcp.tool
+async def update_project(
+    project_id: str, name: str | None = None, description: str | None = None
+) -> dict[str, Any]:
+    """
+    Rename a project or change its description. Omitted fields stay as they are.
+
+    Args:
+        project_id: UUID of the project
+        name: New name
+        description: New description
+
+    Returns:
+        The updated project
+    """
+    service = await get_service()
+    project = await require_project(service, project_id)
+    return project_to_dict(await service.update_project(project.id, name, description))
+
+
+@mcp.tool
+async def delete_project(project_id: str) -> dict[str, Any]:
+    """
+    Permanently delete a project with all of its timelines, events and entities.
+
+    This cannot be undone.
+
+    Args:
+        project_id: UUID of the project
+    """
+    service = await get_service()
+    project = await require_project(service, project_id)
+    await service.delete_project(project.id)
+    return {"id": str(project.id), "deleted": True}

@@ -8,6 +8,7 @@ from datetime import datetime
 from typing import Any
 
 from ..dependencies import get_service
+from ..domain.models import TimelineStatus
 from ..server import mcp
 from ._common import (
     current_user,
@@ -131,3 +132,46 @@ async def fork_timeline(
     source = await require_timeline(service, timeline_id)
     forked = await service.fork_timeline(source.id, branch_name, to_utc(from_timestamp))
     return timeline_to_dict(forked)
+
+
+@mcp.tool
+async def update_timeline(
+    timeline_id: str,
+    name: str | None = None,
+    description: str | None = None,
+    status: TimelineStatus | None = None,
+) -> dict[str, Any]:
+    """
+    Change a timeline's name, description or status. Omitted fields stay as they are.
+
+    Use status to promote a fork to canonical or to archive a timeline.
+
+    Args:
+        timeline_id: UUID of the timeline
+        name: New name
+        description: New description
+        status: New status
+
+    Returns:
+        The updated timeline
+    """
+    service = await get_service()
+    timeline = await require_timeline(service, timeline_id)
+    updated = await service.update_timeline(timeline.id, name, description, status)
+    return timeline_to_dict(updated)
+
+
+@mcp.tool
+async def delete_timeline(timeline_id: str) -> dict[str, Any]:
+    """
+    Permanently delete a timeline, all of its forks, and their events.
+
+    Entities are kept, since they belong to the project. This cannot be undone.
+
+    Args:
+        timeline_id: UUID of the timeline
+    """
+    service = await get_service()
+    timeline = await require_timeline(service, timeline_id)
+    await service.delete_timeline(timeline.id)
+    return {"id": str(timeline.id), "deleted": True}

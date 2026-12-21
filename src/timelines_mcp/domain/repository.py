@@ -611,6 +611,88 @@ class TimelineRepository:
         return paths
 
     # ==========================================
+    # UPDATE & DELETE
+    # ==========================================
+
+    async def update_project(self, project: Project) -> None:
+        """Save a changed project"""
+        await self._storage.update_project(project)
+
+    async def update_timeline(self, timeline: Timeline) -> None:
+        """Save a changed timeline"""
+        await self._storage.update_timeline(timeline)
+
+    async def update_event(self, event: Event) -> None:
+        """Save a changed event"""
+        await self._storage.update_event(event)
+
+    async def update_entity(self, entity: Entity) -> None:
+        """Save a changed entity"""
+        await self._storage.update_entity(entity)
+
+    async def _forget(self, record_id: UUID, record_type: SourceType) -> None:
+        """Remove what points at a record that storage cannot cascade to:
+        relationships (they have no foreign keys) and its search vector."""
+        rels = await self._storage.get_relationships_by_source(record_id, record_type)
+        rels += await self._storage.get_relationships_by_target(record_id, record_type)
+        for rel in rels:
+            await self._storage.delete_relationship(rel.id)
+        if self._vector and record_type != SourceType.TIMELINE:
+            await self._vector.delete_vector(str(record_id))
+
+    async def _forget_timeline(self, timeline_id: UUID) -> None:
+        """Forget a timeline, its events and all of its descendant timelines"""
+        for child in await self._storage.get_timelines_by_parent(timeline_id):
+            await self._forget_timeline(child.id)
+        for event in await self._storage.get_events_by_timeline(timeline_id):
+            await self._forget(event.id, SourceType.EVENT)
+        await self._forget(timeline_id, SourceType.TIMELINE)
+
+    async def delete_event(self, event_id: UUID) -> None:
+        """Delete an event with its entity links, relationships and search vector"""
+        await self._forget(event_id, SourceType.EVENT)
+        await self._storage.delete_event(event_id)
+
+    async def delete_entity(self, entity_id: UUID) -> None:
+        """Delete an entity with its event links, relationships and search vector"""
+        await self._forget(entity_id, SourceType.ENTITY)
+        await self._storage.delete_entity(entity_id)
+
+    async def delete_timeline(self, timeline_id: UUID) -> None:
+        """Delete a timeline, its forks, and everything in them"""
+        await self._forget_timeline(timeline_id)
+        await self._storage.delete_timeline(timeline_id)
+
+    async def delete_project(self, project_id: UUID) -> None:
+        """Delete a project with all of its timelines, events and entities"""
+        for timeline in await self._storage.get_timelines_by_project(project_id):
+            if timeline.parent_timeline_id is None:
+                await self._forget_timeline(timeline.id)
+        for entity in await self._storage.get_entities_by_project(project_id):
+            await self._forget(entity.id, SourceType.ENTITY)
+        await self._storage.delete_project(project_id)
+
+    async def unlink_event_entity(
+        self, event_id: UUID, entity_id: UUID, role: str | None = None
+    ) -> None:
+        """Remove an entity from an event, for one role or for all of them"""
+        await self._storage.delete_event_entity_link(event_id, entity_id, role)
+
+    async def delete_causal_links(self, cause_event_id: UUID, effect_event_id: UUID) -> int:
+        """Delete the causal relationships from one event to another, returning the count"""
+        rels = await self._storage.get_relationships_by_source(cause_event_id, SourceType.EVENT)
+        rels = [
+            r
+            for r in rels
+            if r.relation_type == RelationType.CAUSAL
+            and r.target_type == SourceType.EVENT
+            and r.target_id == effect_event_id
+        ]
+        for rel in rels:
+            await self._storage.delete_relationship(rel.id)
+        return len(rels)
+
+    # ==========================================
     # COMPRESSION & SUMMARIZATION
     # ==========================================
 

@@ -181,3 +181,66 @@ async def get_character_interactions(
         [e.id for e in entities], timeline.id, to_utc(start), to_utc(end)
     )
     return [event_to_dict(e) for e in events]
+
+
+@mcp.tool
+async def update_entity(
+    entity_id: str,
+    name: str | None = None,
+    description: str | None = None,
+    entity_type: EntityType | None = None,
+) -> dict[str, Any]:
+    """
+    Change an entity's name, description or kind. Omitted fields stay as they are.
+
+    A new name or description is embedded again, so search stays in step.
+
+    Args:
+        entity_id: UUID of the entity
+        name: New name
+        description: New description
+        entity_type: New kind of entity
+
+    Returns:
+        The updated entity
+    """
+    service = await get_service()
+    entity = await require_entity(service, entity_id)
+    updated = await service.update_entity(entity.id, name, description, entity_type)
+    return entity_to_dict(updated)
+
+
+@mcp.tool
+async def delete_entity(entity_id: str) -> dict[str, Any]:
+    """
+    Permanently delete an entity and unlink it from every event.
+
+    The events are kept. This cannot be undone.
+
+    Args:
+        entity_id: UUID of the entity
+    """
+    service = await get_service()
+    entity = await require_entity(service, entity_id)
+    await service.delete_entity(entity.id)
+    return {"id": str(entity.id), "deleted": True}
+
+
+@mcp.tool
+async def unlink_entity_from_event(
+    event_id: str, entity_id: str, role: str | None = None
+) -> dict[str, Any]:
+    """
+    Remove an entity from an event. Both are kept.
+
+    Args:
+        event_id: UUID of the event
+        entity_id: UUID of the entity
+        role: Only remove this role; by default every role the entity has in the event
+    """
+    service = await get_service()
+    event, _ = await require_event(service, event_id)
+    entity = await require_entity(service, entity_id)
+    role = role.strip().lower() if role else None
+    await service.unlink_event_entity(event.id, entity.id, role or None)
+    return {"event_id": str(event.id), "entity_id": str(entity.id), "role": role or None}
