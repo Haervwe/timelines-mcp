@@ -33,7 +33,7 @@ def test_http_uses_defaults(monkeypatch, run):
 
     entry.main()
 
-    run.assert_called_once_with(transport="http", host="0.0.0.0", port=8000)
+    run.assert_called_once_with(transport="http", host="127.0.0.1", port=8000)
 
 
 def test_http_uses_env_host_and_port(monkeypatch, run):

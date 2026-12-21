@@ -3,14 +3,41 @@ Configuration - Load settings from environment
 """
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
 
 from dotenv import load_dotenv
+from platformdirs import user_data_path
 
 # Load .env file if present
 load_dotenv()
+
+
+def default_data_dir() -> Path:
+    """Where data lives unless SQLITE_PATH / CHROMA_PERSIST_DIR say otherwise.
+
+    TIMELINES_DATA_DIR if set, else the per-user data directory of the platform
+    (e.g. ~/.local/share/timelines-mcp on Linux). It does not depend on the
+    working directory, which MCP clients choose and which differs between them.
+    """
+    override = os.getenv("TIMELINES_DATA_DIR")
+    if override:
+        return Path(override).expanduser()
+    return user_data_path("timelines-mcp", appauthor=False)
+
+
+def _default_sqlite_path() -> Path:
+    return default_data_dir() / "timelines.db"
+
+
+def _default_chroma_dir() -> Path:
+    return default_data_dir() / "chroma_db"
+
+
+def _path_from_env(name: str, default: Path) -> Path:
+    value = os.getenv(name)
+    return Path(value).expanduser() if value else default
 
 
 class StorageAdapter(str, Enum):
@@ -43,7 +70,7 @@ class DatabaseConfig:
     storage_adapter: StorageAdapter = StorageAdapter.SQLITE
 
     # SQLite settings
-    sqlite_path: Path = Path("./data/timelines.db")
+    sqlite_path: Path = field(default_factory=_default_sqlite_path)
 
     # PostgreSQL settings (for production)
     postgres_host: str = "localhost"
@@ -56,7 +83,7 @@ class DatabaseConfig:
     vector_adapter: VectorAdapter = VectorAdapter.CHROMA
 
     # Chroma settings
-    chroma_persist_dir: Path = Path("./data/chroma_db")
+    chroma_persist_dir: Path = field(default_factory=_default_chroma_dir)
     chroma_embedding_model: str = "all-MiniLM-L6-v2"
 
     # Embeddings
@@ -79,7 +106,7 @@ class DatabaseConfig:
                 os.getenv("STORAGE_ADAPTER", StorageAdapter.SQLITE.value)
             ),
             # SQLite
-            sqlite_path=Path(os.getenv("SQLITE_PATH", "./data/timelines.db")),
+            sqlite_path=_path_from_env("SQLITE_PATH", _default_sqlite_path()),
             # PostgreSQL
             postgres_host=os.getenv("POSTGRES_HOST", "localhost"),
             postgres_port=int(os.getenv("POSTGRES_PORT", "5432")),
@@ -89,7 +116,7 @@ class DatabaseConfig:
             # Vector backend
             vector_adapter=VectorAdapter(os.getenv("VECTOR_ADAPTER", VectorAdapter.CHROMA.value)),
             # Chroma
-            chroma_persist_dir=Path(os.getenv("CHROMA_PERSIST_DIR", "./data/chroma_db")),
+            chroma_persist_dir=_path_from_env("CHROMA_PERSIST_DIR", _default_chroma_dir()),
             chroma_embedding_model=os.getenv("CHROMA_EMBEDDING_MODEL", "all-MiniLM-L6-v2"),
             # Embeddings
             embedding_provider=EmbeddingProvider(

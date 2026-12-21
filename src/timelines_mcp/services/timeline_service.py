@@ -19,6 +19,7 @@ from uuid import UUID
 from pydantic import BaseModel
 
 from ..domain.models import (
+    CausalPath,
     Entity,
     EntityEventLink,
     EntityType,
@@ -285,7 +286,7 @@ class TimelineService:
 
     async def trace_causal_chain(
         self, event_id: UUID, direction: str = "forward", max_depth: int = 5
-    ) -> list:
+    ) -> list[CausalPath]:
         """Trace causal chains"""
         forward = direction.lower() in ("forward", "effects", "consequences")
         return await self._repo.trace_causality(event_id, max_depth, forward)
@@ -467,5 +468,5 @@ class TimelineContext:
         await self.service.initialize()
         return self.service
 
-    async def __aexit__(self, exc_type, exc_val, exc_tb):
+    async def __aexit__(self, *exc_info: object) -> None:
         await self.service.close()

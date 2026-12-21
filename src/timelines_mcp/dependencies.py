@@ -33,3 +33,11 @@ async def get_service() -> TimelineService:
         _service = TimelineService(repository=repository, embedder=get_embedding_provider(config))
         await _service.initialize()
     return _service
+
+
+async def close_service() -> None:
+    """Close the shared service, if one was created. Safe to call more than once."""
+    global _service
+    if _service is not None:
+        service, _service = _service, None
+        await service.close()

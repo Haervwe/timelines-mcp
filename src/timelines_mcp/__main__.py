@@ -16,8 +16,9 @@ def main() -> None:
     transport = os.getenv("FASTMCP_TRANSPORT", "stdio").lower()
 
     if transport == "http":
-        # HTTP mode - requires JWT authentication
-        host = os.getenv("FASTMCP_HOST", "0.0.0.0")
+        # HTTP mode - requires JWT authentication. Binds to localhost unless
+        # FASTMCP_HOST says otherwise (the Docker image sets 0.0.0.0).
+        host = os.getenv("FASTMCP_HOST", "127.0.0.1")
         port = int(os.getenv("FASTMCP_PORT", "8000"))
         mcp.run(transport="http", host=host, port=port)
     else:

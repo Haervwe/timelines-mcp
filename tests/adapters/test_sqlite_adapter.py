@@ -9,12 +9,15 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from uuid import uuid4
 
+import pytest
+
 from tests.conftest import (
     create_sample_entity,
     create_sample_event,
     create_sample_project,
     create_sample_timeline,
 )
+from timelines_mcp.core.adapters.sqlite import SQLiteAdapter
 from timelines_mcp.domain.models import (
     EntityProperty,
     EntityType,
@@ -871,3 +874,10 @@ async def test_event_with_complex_state_delta(sqlite_adapter):
     assert (
         retrieved.state_delta.entity_changes[entity.id]["last_seen"].value.datetime_val is not None
     )
+
+
+async def test_using_adapter_before_initialize_raises():
+    adapter = SQLiteAdapter(":memory:")
+
+    with pytest.raises(RuntimeError, match="not initialized"):
+        await adapter.get_project_by_id(uuid4())

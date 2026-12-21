@@ -9,6 +9,7 @@ import json
 from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 from uuid import UUID
 
 import aiosqlite
@@ -37,15 +38,22 @@ from ...domain.models import (
 class SQLiteAdapter:
     """SQLite adapter implementing StorageAdapter protocol"""
 
-    def __init__(self, db_path: str = ":memory:"):
+    def __init__(self, db_path: str | Path = ":memory:"):
         """
         Initialize SQLite adapter
 
         Args:
             db_path: Path to SQLite database file or ":memory:" for in-memory
         """
-        self.db_path = db_path
-        self.db: aiosqlite.Connection | None = None
+        self.db_path = str(db_path)
+        self._connection: aiosqlite.Connection | None = None
+
+    @property
+    def db(self) -> aiosqlite.Connection:
+        """The open connection"""
+        if self._connection is None:
+            raise RuntimeError("Database not initialized. Call initialize() first.")
+        return self._connection
 
     async def initialize(self) -> None:
         """Initialize database schema and connection"""
@@ -53,7 +61,7 @@ class SQLiteAdapter:
         if self.db_path != ":memory:":
             Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
 
-        self.db = await aiosqlite.connect(self.db_path)
+        self._connection = await aiosqlite.connect(self.db_path)
         # Enable foreign keys
         await self.db.execute("PRAGMA foreign_keys = ON")
         # Enable WAL mode for better concurrency
@@ -64,9 +72,9 @@ class SQLiteAdapter:
 
     async def close(self) -> None:
         """Close database connection"""
-        if self.db:
-            await self.db.close()
-            self.db = None
+        if self._connection:
+            await self._connection.close()
+            self._connection = None
 
     async def _create_schema(self) -> None:
         """Create database tables"""
@@ -171,7 +179,7 @@ class SQLiteAdapter:
     def _serialize_metadata(metadata: Metadata) -> str:
         """Serialize Metadata to JSON"""
 
-        def convert_value(v: PropertyValue) -> dict:
+        def convert_value(v: PropertyValue) -> dict[str, Any]:
             data = v.model_dump()
             # Convert datetime to ISO format string
             if data.get("datetime_val"):
@@ -201,7 +209,7 @@ class SQLiteAdapter:
     def _serialize_properties(properties: EntityProperties) -> str:
         """Serialize EntityProperties to JSON"""
 
-        def convert_value(v: PropertyValue) -> dict:
+        def convert_value(v: PropertyValue) -> dict[str, Any]:
             data = v.model_dump()
             if data.get("datetime_val"):
                 data["datetime_val"] = data["datetime_val"].isoformat()
@@ -228,7 +236,7 @@ class SQLiteAdapter:
     def _serialize_state_delta(delta: StateDelta) -> str:
         """Serialize StateDelta to JSON"""
 
-        def convert_property(prop: EntityProperty) -> dict:
+        def convert_property(prop: EntityProperty) -> dict[str, Any]:
             data = prop.model_dump()
             if data["value"].get("datetime_val"):
                 data["value"]["datetime_val"] = data["value"]["datetime_val"].isoformat()
@@ -251,7 +259,7 @@ class SQLiteAdapter:
         """Deserialize StateDelta from JSON"""
         parsed = json.loads(data)
 
-        def convert_property(prop_data: dict) -> EntityProperty:
+        def convert_property(prop_data: dict[str, Any]) -> EntityProperty:
             if prop_data["value"].get("datetime_val"):
                 prop_data["value"]["datetime_val"] = datetime.fromisoformat(
                     prop_data["value"]["datetime_val"]
@@ -272,7 +280,7 @@ class SQLiteAdapter:
     def _serialize_world_state(state: WorldState) -> str:
         """Serialize WorldState to JSON"""
 
-        def convert_property(prop: EntityProperty) -> dict:
+        def convert_property(prop: EntityProperty) -> dict[str, Any]:
             data = prop.model_dump()
             if data["value"].get("datetime_val"):
                 data["value"]["datetime_val"] = data["value"]["datetime_val"].isoformat()
@@ -297,7 +305,7 @@ class SQLiteAdapter:
         """Deserialize WorldState from JSON"""
         parsed = json.loads(data)
 
-        def convert_property(prop_data: dict) -> EntityProperty:
+        def convert_property(prop_data: dict[str, Any]) -> EntityProperty:
             if prop_data["value"].get("datetime_val"):
                 prop_data["value"]["datetime_val"] = datetime.fromisoformat(
                     prop_data["value"]["datetime_val"]

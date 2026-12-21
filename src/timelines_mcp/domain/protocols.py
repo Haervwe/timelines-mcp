@@ -5,7 +5,7 @@ Adapters implement ONLY these basic operations.
 Complex queries are built in the repository layer using these primitives.
 """
 
-from typing import Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 from uuid import UUID
 
 from .models import (
@@ -252,7 +252,7 @@ class VectorAdapter(Protocol):
         """
         ...
 
-    async def get_vector_by_id(self, id: str) -> tuple[list[float], dict] | None:
+    async def get_vector_by_id(self, id: str) -> tuple[list[float], dict[str, Any]] | None:
         """Get vector and metadata by ID"""
         ...
 

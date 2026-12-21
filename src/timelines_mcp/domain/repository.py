@@ -144,9 +144,9 @@ class TimelineRepository:
         Build timeline hierarchy - uses ONLY basic CRUD.
         Recursion logic in Python, NOT database.
         """
-        result = []
+        result: list[Timeline] = []
 
-        async def traverse(timeline_id: UUID, depth: int):
+        async def traverse(timeline_id: UUID, depth: int) -> None:
             if depth > max_depth:
                 return
             timeline = await self._storage.get_timeline_by_id(timeline_id)
@@ -494,7 +494,7 @@ class TimelineRepository:
             result = [e for e in events if e.id in common_ids]
         else:
             # Any entity - union
-            all_event_ids = set()
+            all_event_ids: set[UUID] = set()
             for entity_id in entity_ids:
                 events = await self.get_entity_events(entity_id, timeline_id, start, end)
                 all_event_ids.update(e.id for e in events)
@@ -577,7 +577,7 @@ class TimelineRepository:
         visited = set()
         paths = []
 
-        async def bfs(current_id: UUID, depth: int, path: list[Event]):
+        async def bfs(current_id: UUID, depth: int, path: list[Event]) -> None:
             if depth > max_depth or current_id in visited:
                 return
             visited.add(current_id)
