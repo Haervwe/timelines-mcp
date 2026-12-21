@@ -33,40 +33,69 @@ timelines-mcp/
 
 ## Installation
 
-```bash
-# Install in development mode
-pip install -e .
+Once the first release is published, the server can be run without cloning the repository.
 
-# Install with development dependencies
-pip install -e ".[dev]"
+### With uvx (PyPI)
+
+```bash
+uvx timelines-mcp
+```
+
+This starts a single-user server over stdio, which is what most MCP clients expect:
+
+```json
+{
+  "mcpServers": {
+    "timelines": { "command": "uvx", "args": ["timelines-mcp"] }
+  }
+}
+```
+
+Data is stored under `./data` in the working directory; set `SQLITE_PATH` and `CHROMA_PERSIST_DIR` to change that. See `.env.example` for every setting.
+
+### With Docker (GHCR)
+
+The image serves MCP over HTTP on port 8000 and keeps its data in `/data`. HTTP mode requires JWT authentication, configured with the `FASTMCP_SERVER_AUTH_*` variables described in [docs/JWT_SETUP.md](docs/JWT_SETUP.md):
+
+```bash
+docker run -p 8000:8000 -v timelines-data:/data --env-file .env \
+  ghcr.io/haervwe/timelines-mcp:latest
+```
+
+For a local single-user server over stdio instead:
+
+```bash
+docker run -i --rm -v timelines-data:/data -e FASTMCP_TRANSPORT=stdio \
+  ghcr.io/haervwe/timelines-mcp:latest
+```
+
+### From source
+
+```bash
+uv sync
+uv run timelines-mcp
 ```
 
 ## Development
 
-The project uses:
-- **FastMCP** for the MCP server framework
-- **pytest** for testing
-- **ruff** for linting and formatting
-
-### Running Tests
+The project uses [uv](https://docs.astral.sh/uv/), **FastMCP**, **pytest** and **ruff**. CI runs the same checks on every pull request and requires 100% test coverage.
 
 ```bash
-pytest
+uv run ruff check .
+uv run ruff format --check .
+uv run pytest --cov=src
 ```
 
-### Linting
+## Releasing
+
+Releases are cut from a version tag. Bump `version` in `pyproject.toml`, run `uv lock`, merge to `main`, then:
 
 ```bash
-ruff check .
-ruff format .
+git tag v0.1.0
+git push origin v0.1.0
 ```
 
-## Usage
-
-```bash
-# Run the server (implementation details to be added)
-python -m timelines_mcp.server
-```
+The release workflow checks that the tag matches the package version, runs the tests, publishes the package to PyPI (trusted publishing, no stored token), pushes `ghcr.io/haervwe/timelines-mcp` for amd64 and arm64, and creates a GitHub Release.
 
 ## MCP Tools
 

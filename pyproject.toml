@@ -4,6 +4,8 @@ version = "0.1.0"
 description = "MCP server to aid LLMs in maintaining coherent long generations for time dependent narratives"
 readme = "README.md"
 requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
 dependencies = [
     "fastmcp>=0.2.0",
     "asyncpg>=0.29.0",
@@ -14,6 +16,13 @@ dependencies = [
     "python-dotenv>=1.0.0",
     "pyjwt>=2.10.1",
 ]
+
+[project.scripts]
+timelines-mcp = "timelines_mcp.__main__:main"
+
+[project.urls]
+Repository = "https://github.com/Haervwe/timelines-mcp"
+Issues = "https://github.com/Haervwe/timelines-mcp/issues"
 
 [project.optional-dependencies]
 dev = [
