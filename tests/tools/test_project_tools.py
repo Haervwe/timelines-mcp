@@ -46,14 +46,12 @@ async def test_list_projects_only_returns_own(client, current_user):
 
     current_user.id = uuid4()
     await client.call_tool("create_project", {"name": "Someone else's"})
-    assert [p["name"] for p in await list_projects(client)] == [
-        "Someone else's"
-    ]
+    assert [p["name"] for p in await list_projects(client)] == ["Someone else's"]
 
     current_user.id = UUID(first["user_id"])
     projects = await list_projects(client)
     assert {p["id"] for p in projects} == {first["id"], second["id"]}
-    assert set(projects[0]) == {"id", "name", "description", "created_at"}
+    assert set(projects[0]) == {"id", "user_id", "name", "description", "created_at"}
 
 
 async def test_list_projects_empty(client):
@@ -65,7 +63,7 @@ async def test_get_project(client):
 
     fetched = (await client.call_tool("get_project", {"project_id": created["id"]})).data
 
-    assert fetched == {k: created[k] for k in ("id", "name", "description", "created_at")}
+    assert fetched == created
 
 
 async def test_get_project_not_found(client):

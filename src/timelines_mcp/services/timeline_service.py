@@ -25,6 +25,7 @@ from ..domain.models import (
     Relationship,
     RelationType,
     SourceType,
+    StateDelta,
     Timeline,
     WorldState,
 )
@@ -38,9 +39,7 @@ class TimelineService:
     Delegates to TimelineRepository for data access.
     """
 
-    def __init__(
-        self, repository: TimelineRepository, embedder: EmbeddingProvider | None = None
-    ):
+    def __init__(self, repository: TimelineRepository, embedder: EmbeddingProvider | None = None):
         """Inject repository and, optionally, an embedding provider.
 
         The server is the only source of embeddings: callers never pass vectors.
@@ -131,10 +130,18 @@ class TimelineService:
         event_type: EventType,
         description: str,
         importance_score: Decimal = Decimal("0.5"),
+        state_delta: StateDelta | None = None,
+        end_timestamp: datetime | None = None,
     ) -> Event:
-        """Add event to timeline and index it for semantic search"""
+        """Add event to timeline, optionally with state changes, and index it for search"""
         event = await self._repo.add_event(
-            timeline_id, timestamp, event_type, description, importance_score=importance_score
+            timeline_id,
+            timestamp,
+            event_type,
+            description,
+            state_delta=state_delta,
+            importance_score=importance_score,
+            end_timestamp=end_timestamp,
         )
 
         vector = await self._embed_for_index(description)
